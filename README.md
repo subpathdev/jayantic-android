@@ -69,6 +69,16 @@ sdkmanager "system-images;android-37.0;google_apis_playstore;x86_64" "emulator" 
 avdmanager create avd -n jayantic_pixel10 -d pixel_10 -k "system-images;android-37.0;google_apis_playstore;x86_64"
 ```
 
+Turn on the computer keyboard for the emulator (the default is the on-screen keyboard only),
+then restart it:
+
+```bash
+sed -i 's/^hw.keyboard=no/hw.keyboard=yes/' ~/.android/avd/jayantic_pixel10.avd/config.ini
+```
+
+The clipboard is shared with the computer, so a password copied from the password manager can be
+pasted into the emulator (long-press the field → Paste).
+
 ### Start, install, update
 
 1. Start the emulator and wait until the home screen shows:
