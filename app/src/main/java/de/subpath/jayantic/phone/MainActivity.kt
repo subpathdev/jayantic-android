@@ -10,16 +10,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
@@ -27,7 +31,7 @@ import de.subpath.jayantic.parts
 import de.subpath.jayantic.voice.SessionResult
 import java.time.Instant
 
-/** Phone screen: one button that starts a test session, and the recent results. */
+/** Phone screen: a large microphone button that starts a test session, and the recent results. */
 class MainActivity : ComponentActivity() {
     private var pendingRequest: Instant? = null
 
@@ -76,7 +80,7 @@ private fun VoiceTestScreen(results: List<SessionResult>, onStart: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            Button(onClick = onStart) { Text(stringResource(R.string.start_voice_test)) }
+            MicButton(onStart, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp))
             if (results.isEmpty()) {
                 Text(stringResource(R.string.no_results))
             }
@@ -84,5 +88,24 @@ private fun VoiceTestScreen(results: List<SessionResult>, onStart: () -> Unit) {
                 items(results) { Text(it.summary(), style = MaterialTheme.typography.bodySmall) }
             }
         }
+    }
+}
+
+/** A large round microphone button, easy to hit without looking. */
+@Composable
+private fun MicButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(onClick = onClick, modifier = Modifier.size(160.dp)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_mic),
+                contentDescription = stringResource(R.string.start_voice_test),
+                modifier = Modifier.size(80.dp),
+            )
+        }
+        Text(
+            stringResource(R.string.start_voice_test),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }

@@ -6,11 +6,13 @@ import android.util.Log
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Header
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
 import de.subpath.jayantic.LOG_TAG
 import de.subpath.jayantic.R
@@ -52,6 +54,7 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
         pane.addAction(
             Action.Builder()
                 .setTitle(carContext.getString(label))
+                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build())
                 .setFlags(Action.FLAG_PRIMARY)
                 .setOnClickListener(::start)
                 .setEnabled(!running)
