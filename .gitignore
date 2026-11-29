@@ -1,0 +1,19 @@
+# Gradle and build output
+.gradle/
+build/
+/local.properties
+.kotlin/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Signing material never goes into the repo (the release key lives in KeePass).
+*.jks
+*.keystore
+keystore.properties
+
+# Captures and logs
+captures/
+*.log
