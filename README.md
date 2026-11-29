@@ -53,28 +53,95 @@ The app asks for the microphone and notification permissions on the first tap.
 
 ## Try it on an emulator
 
+### One-time setup
+
+The SDK tools (`emulator`, `adb`, `avdmanager`) must be on the `PATH`, e.g. via `ANDROID_HOME`:
+
 ```bash
-avdmanager create avd -n jayantic_pixel10 -d pixel_10 -k "system-images;android-37.0;google_apis_playstore;x86_64"
-emulator -avd jayantic_pixel10
+export ANDROID_HOME="$HOME/Android/Sdk"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 ```
+
+Create a Pixel 10 with the Google Play image (Play is needed for Android Auto):
+
+```bash
+sdkmanager "system-images;android-37.0;google_apis_playstore;x86_64" "emulator" "platform-tools"
+avdmanager create avd -n jayantic_pixel10 -d pixel_10 -k "system-images;android-37.0;google_apis_playstore;x86_64"
+```
+
+### Start, install, update
+
+1. Start the emulator and wait until the home screen shows:
+
+   ```bash
+   emulator -avd jayantic_pixel10
+   ```
+
+2. In a second terminal, build and install the app:
+
+   ```bash
+   ./gradlew assembleDebug
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+3. Open **Jayantic** on the emulator and tap the microphone. The first tap asks for the
+   microphone and notification permissions.
+
+After a code change, repeat step 2 and swipe the app away before opening it again. The install
+goes into the emulator's user data and survives a restart, **unless** the emulator was started
+with `-read-only` (that mode throws all changes away when it stops).
 
 The emulator's microphone is the host's (or silence), so expect `RECORDED` with a very low level.
 
 ### Android Auto (desktop head unit)
 
-1. On the emulator, sign in to the Play Store and update **Android Auto** (the image only ships a stub).
-2. In Android Auto, tap the version number ten times to unlock developer settings, enable
-   **Unknown sources**, then choose **Start head unit server** from the menu.
-3. Install the head unit: `sdkmanager "extras;google;auto"`. On Debian it needs `libc++1`.
-4. Forward the port and start it:
+The desktop head unit (DHU) is a window that plays the car screen; the emulator plays the phone.
+They talk over adb port 5277.
 
-```bash
-adb forward tcp:5277 tcp:5277
-$ANDROID_HOME/extras/google/auto/desktop-head-unit
-```
+**One-time setup**
 
-Jayantic shows up in the launcher of the head unit. Debug builds accept any car host; release
-builds only accept the hosts in `app/src/main/res/values/hosts_allowlist.xml`.
+1. Install the DHU and the library it needs (Debian):
+
+   ```bash
+   sdkmanager "extras;google;auto"
+   sudo apt install libc++1
+   ```
+
+2. On the emulator, open the **Play Store**, sign in with a Google account and update
+   **Android Auto** (the image only ships a stub). Open Android Auto once and accept its prompts.
+3. Unlock Android Auto's developer settings: *Settings → Connected devices → Connection
+   preferences → Android Auto*, scroll down and tap **Version** about ten times, confirm.
+4. In Android Auto, open the **⋮** menu → **Developer settings** and turn on
+   **Unknown sources** (otherwise sideloaded apps such as Jayantic don't show up in the car).
+
+**Each time**
+
+1. Start the emulator and install the app (see above).
+2. In Android Auto, open the **⋮** menu → **Start head unit server**. A notification
+   "Head unit server running" appears.
+3. On the computer, forward the port and start the DHU from its folder:
+
+   ```bash
+   adb forward tcp:5277 tcp:5277
+   cd "$ANDROID_HOME/extras/google/auto" && ./desktop-head-unit
+   ```
+
+4. The DHU window shows the car screen. Accept any prompts on the emulator (permissions,
+   "connect to car"). Open the app launcher in the DHU and pick **Jayantic**.
+5. Tap **Start voice test**. The first time, the microphone permission is asked on the phone
+   (emulator). The DHU uses the computer's microphone as the car microphone.
+6. Read the result on the car screen or with `adb logcat -s JayanticVoice`.
+
+To stop: close the DHU window, then in Android Auto choose **⋮ → Stop head unit server**.
+
+If the DHU exits with `Failed to read from transport - disconnect`, nothing answers on port 5277
+on the phone: Android Auto is still the stub (`adb shell dumpsys package
+com.google.android.projection.gearhead | grep versionName` ends in `-stub`) or the head unit
+server isn't started.
+
+If Jayantic is missing from the DHU launcher, check *Unknown sources* (step 4 of the setup) and
+that the debug build is installed. Debug builds accept any car host; release builds only accept
+the hosts in `app/src/main/res/values/hosts_allowlist.xml`.
 
 ## Code layout
 
