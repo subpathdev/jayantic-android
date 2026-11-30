@@ -1,0 +1,16 @@
+# Backstage catalog entry for this repository. Owner, system and the
+# components named here are defined in the lab catalog.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: jayantic-android
+  description: Android app for Jayantic (ADR-0005).
+  annotations:
+    github.com/project-slug: subpathdev/jayantic-android
+  tags: [android]
+spec:
+  type: mobile-app
+  lifecycle: experimental
+  owner: group:lab
+  system: jayantic
+  consumesApis: [jayantic-mcp]
