@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jayantic</string>
+    <string name="start_voice_test">Start voice test</string>
+    <string name="recording">Recording…</string>
+    <string name="no_results">No sessions yet.</string>
+    <string name="channel_voice">Voice sessions</string>
+    <string name="notification_recording">Recording a voice test</string>
+</resources>
