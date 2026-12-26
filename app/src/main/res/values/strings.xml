@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Jayantic</string>
-    <string name="start_voice_test">Start voice test</string>
-    <string name="recording">Recording…</string>
-    <string name="no_results">No sessions yet.</string>
-    <string name="channel_voice">Voice sessions</string>
-    <string name="notification_recording">Recording a voice test</string>
+    <string name="app_name" translatable="false">Jayantic</string>
+    <string name="ask">Ask</string>
+    <string name="no_results">No turns yet.</string>
+    <string name="channel_voice">Voice turns</string>
+    <string name="notification_turn">Jayantic is listening</string>
+    <string name="phase_listening">Listening…</string>
+    <string name="phase_listening_waking">Listening… (home server waking up)</string>
+    <string name="phase_waking_up">Home server waking up…</string>
+    <string name="phase_transcribing">Transcribing…</string>
+    <string name="phase_thinking">Thinking…</string>
+    <string name="phase_speaking">Speaking…</string>
+    <string name="you_said">You: %1$s</string>
+    <string name="answer">Jayantic: %1$s</string>
+    <!-- Said by the phone's own voice while the home server wakes up. -->
+    <string name="cue_waking_up">One moment, the home server is waking up.</string>
 </resources>

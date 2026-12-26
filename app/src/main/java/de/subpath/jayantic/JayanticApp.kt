@@ -3,7 +3,9 @@ package de.subpath.jayantic
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import de.subpath.jayantic.device.newAudioTrackPlayer
 import de.subpath.jayantic.device.newKeyguardLockState
+import de.subpath.jayantic.device.newSpeechAnnouncer
 import de.subpath.jayantic.remote.AccessToken
 import de.subpath.jayantic.remote.GatewayConfig
 import de.subpath.jayantic.remote.HomeGateway
@@ -11,19 +13,18 @@ import de.subpath.jayantic.remote.newGatewayHttpClient
 import de.subpath.jayantic.remote.newHomeGateway
 import de.subpath.jayantic.remote.newStaticTokenSource
 import de.subpath.jayantic.remote.newUnconfiguredGateway
-import de.subpath.jayantic.voice.Announcer
-import de.subpath.jayantic.voice.AudioOutputException
-import de.subpath.jayantic.voice.AudioPlayer
 import de.subpath.jayantic.voice.Clock
-import de.subpath.jayantic.voice.Cue
 import de.subpath.jayantic.voice.ObservableTurnLog
-import de.subpath.jayantic.voice.Playback
 import de.subpath.jayantic.voice.TurnSettings
 import de.subpath.jayantic.voice.VoicePorts
+import de.subpath.jayantic.voice.TurnRunner
 import de.subpath.jayantic.voice.VoiceTurn
 import de.subpath.jayantic.voice.newInMemoryTurnLog
+import de.subpath.jayantic.voice.newTurnRunner
 import de.subpath.jayantic.voice.newVoiceTurn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.time.Instant
 
 /** Logcat tag for turn results: `adb logcat -s JayanticVoice`. */
@@ -38,25 +39,24 @@ class JayanticApp : Application() {
         super.onCreate()
         val log = newInMemoryTurnLog(capacity = 20)
         val gateway = gateway()
-        val missing = MissingDevices()
-        parts = Parts(
-            log = log,
-            turn = newVoiceTurn(
-                VoicePorts(
-                    backend = gateway.backend,
-                    speechToText = gateway.speechToText,
-                    chatModel = gateway.chatModel,
-                    textToSpeech = gateway.textToSpeech,
-                    player = missing,
-                    announcer = missing,
-                    lockState = newKeyguardLockState(this),
-                    log = log,
-                    clock = Clock { Instant.now() },
-                ),
-                TurnSettings(),
-                io = Dispatchers.IO,
+        val turn = newVoiceTurn(
+            VoicePorts(
+                backend = gateway.backend,
+                speechToText = gateway.speechToText,
+                chatModel = gateway.chatModel,
+                textToSpeech = gateway.textToSpeech,
+                player = newAudioTrackPlayer(this),
+                announcer = newSpeechAnnouncer(this),
+                lockState = newKeyguardLockState(this),
+                log = log,
+                clock = Clock { Instant.now() },
             ),
+            TurnSettings(),
+            io = Dispatchers.IO,
         )
+        // Turns outlive any screen: they run on the application's scope.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        parts = Parts(log = log, turn = turn, runner = newTurnRunner(turn, scope))
     }
 
     /** The gateway from local.properties (BuildConfig), or one that says what is missing. */
@@ -82,20 +82,11 @@ class JayanticApp : Application() {
     }
 }
 
-/**
- * Stand-in for the audio output and the spoken notice until the device adapters land in the
- * next change: an answer is fetched but not played.
- */
-private class MissingDevices : AudioPlayer, Announcer {
-    override fun open(): Playback = throw AudioOutputException("not wired yet")
-
-    override suspend fun announce(cue: Cue) = Unit
-}
-
 /** What the phone screen, the service and the car screen share. Plain holder, no rules. */
 class Parts(
     val log: ObservableTurnLog,
     val turn: VoiceTurn,
+    val runner: TurnRunner,
 )
 
 val Context.parts: Parts

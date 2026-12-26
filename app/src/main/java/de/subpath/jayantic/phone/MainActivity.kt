@@ -28,10 +28,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
 import de.subpath.jayantic.parts
+import de.subpath.jayantic.label
 import de.subpath.jayantic.voice.TurnResult
 import java.time.Instant
 
-/** Phone screen: a large microphone button that starts a test session, and the recent results. */
+/** Phone screen: a large microphone button that starts a voice turn, its status and the recent results. */
 class MainActivity : ComponentActivity() {
     private var pendingRequest: Instant? = null
 
@@ -48,10 +49,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val log = parts.log
+        val turn = parts.turn
         setContent {
             MaterialTheme {
                 val results by log.results.collectAsState()
-                VoiceTestScreen(results, onStart = ::startSession)
+                val status by turn.status.collectAsState()
+                VoiceScreen(status.label(this), results, onStart = ::startSession)
             }
         }
     }
@@ -73,37 +76,52 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VoiceTestScreen(results: List<TurnResult>, onStart: () -> Unit) {
+private fun VoiceScreen(status: String?, results: List<TurnResult>, onStart: () -> Unit) {
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            MicButton(onStart, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp))
+            MicButton(
+                onClick = onStart,
+                enabled = status == null,
+                label = status ?: stringResource(R.string.ask),
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp),
+            )
             if (results.isEmpty()) {
                 Text(stringResource(R.string.no_results))
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(results) { Text(it.summary(), style = MaterialTheme.typography.bodySmall) }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(results) { TurnCard(it) }
             }
         }
     }
 }
 
+/** What was said and answered (on the phone only), and the measurements. */
+@Composable
+private fun TurnCard(result: TurnResult) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        result.transcript?.let { Text(stringResource(R.string.you_said, it.text), style = MaterialTheme.typography.bodyMedium) }
+        result.answerText?.let { Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyMedium) }
+        Text(result.summary(), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** A large round microphone button, easy to hit without looking. */
 @Composable
-private fun MicButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun MicButton(onClick: () -> Unit, enabled: Boolean, label: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledIconButton(onClick = onClick, modifier = Modifier.size(160.dp)) {
+        FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(160.dp)) {
             Icon(
                 painter = painterResource(R.drawable.ic_mic),
-                contentDescription = stringResource(R.string.start_voice_test),
+                contentDescription = stringResource(R.string.ask),
                 modifier = Modifier.size(80.dp),
             )
         }
         Text(
-            stringResource(R.string.start_voice_test),
+            label,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(top = 12.dp),
         )
