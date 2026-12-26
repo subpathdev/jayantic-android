@@ -34,21 +34,51 @@ private class CarCallMicrophone(private val carContext: CarContext, private val 
             throw CallAudioException("car microphone did not start", e)
         }
         log.line("car microphone: opened through CarAudioRecord, head unit's echo cancellation assumed")
-        return Stream(record)
+        return Stream(record, ::reopen, log)
     }
 
-    private class Stream(private val record: CarAudioRecord) : CallMicStream {
+    /** A fresh recording after the host stopped the old one; null if the host does not allow it. */
+    @SuppressLint("MissingPermission")
+    private fun reopen(): CarAudioRecord? = try {
+        CarAudioRecord.create(carContext).also { it.startRecording() }
+    } catch (e: SecurityException) {
+        null
+    } catch (e: IllegalStateException) {
+        null
+    }
+
+    private class Stream(
+        first: CarAudioRecord,
+        private val reopen: () -> CarAudioRecord?,
+        private val log: CallLog,
+    ) : CallMicStream {
         @Volatile private var closed = false
+        @Volatile private var record = first
         private var bytes = ByteArray(0)
+        private var failures = 0
 
         override val processing = SignalProcessing(echoCancellation = true, noiseSuppression = true)
 
         override fun read(buffer: ShortArray): Int {
-            if (closed) return -1
-            if (bytes.size != buffer.size * 2) bytes = ByteArray(buffer.size * 2)
-            val n = record.read(bytes, 0, bytes.size)
-            if (n < 0) return n
-            return pcm16le(bytes, n, buffer)
+            while (true) {
+                if (closed) return -1
+                if (bytes.size != buffer.size * 2) bytes = ByteArray(buffer.size * 2)
+                val n = record.read(bytes, 0, bytes.size)
+                if (n >= 0) {
+                    failures = 0
+                    return pcm16le(bytes, n, buffer)
+                }
+                // The host ends a recording when the user touches its voice overlay (and at its own
+                // limits). The call goes on with a new recording; it ends only if that keeps failing.
+                if (closed || ++failures > MAX_REOPENS) return n
+                log.line("car microphone: the host stopped the recording, reopening ($failures)")
+                try {
+                    record.stopRecording()
+                } catch (e: IllegalStateException) {
+                    // already stopped
+                }
+                record = reopen() ?: return n
+            }
         }
 
         override fun close() {
@@ -61,6 +91,7 @@ private class CarCallMicrophone(private val carContext: CarContext, private val 
 
     private companion object {
         const val MIN_CAR_API = 5
+        const val MAX_REOPENS = 3
     }
 }
 

@@ -104,6 +104,7 @@ back to listening, protocol section 5.1). The car screen is only a view and a re
 | Half duplex | The rule is unchanged: without echo cancellation and without a headset the call ignores the microphone while the assistant speaks. In the car this applies only if the microphone stream reports no echo cancellation (`CarCallMicrophone`). |
 | Focus | Audio focus as the assistant. A navigation prompt (another app taking the focus for a moment) pauses the call and it goes on afterwards; a phone call ends it. |
 | Car session ends | A call started from the car hangs up when the car session ends (the phone left the car): it has no microphone or speakers any more. A call started on the phone goes on. |
+| Host overlay | While the app records through `CarAudioRecord`, Android Auto shows its own voice overlay over the screen. **A touch on the screen is taken by the overlay** and makes the host stop the recording; the call then reopens the recording (logged as `the host stopped the recording, reopening`) and goes on, but the touch does not reach **Hang up** or **Interrupt**. Barge-in by voice and **Hang up** in the phone's notification work; the buttons are for when the overlay is not shown. |
 | "Ask" | Disabled while a call runs: the voice turn and the call would share the car microphone. |
 | Network | The call service address is the same as on the phone (`jayantic.callUrl` or the call settings). Over mobile data in the car the phone needs the VPN to the home network. |
 
@@ -301,6 +302,8 @@ They talk over adb port 5277.
    phone if it asks. The phone's notification "Jayantic call" appears (the call runs there).
 3. Speak into the computer's microphone; the DHU plays the answer through the computer's speakers.
    Speak while the answer plays to barge in, or press **Interrupt**. **Hang up** ends the call.
+   Without a microphone the DHU can play a file as the car microphone: `mic play question.wav`
+   (16 kHz mono WAV) on the DHU's console (its standard input).
 4. `adb logcat -s JayanticCall` shows `route=CAR`, `car microphone: opened through CarAudioRecord`,
    the state changes, the time to first audio and `barge-in: playback stopped in … ms`.
 
