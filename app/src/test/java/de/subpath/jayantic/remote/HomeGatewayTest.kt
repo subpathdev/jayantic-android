@@ -146,7 +146,7 @@ class HomeGatewayTest {
         assertEquals("/v1/chat/completions", request.url.encodedPath)
         assertAuthorized(request)
         val json = Json.parseToJsonElement(request.body!!.utf8()).jsonObject
-        assertEquals("qwen3:14b", json.string("model"))
+        assertEquals("gemma4:12b-it-q4_K_M", json.string("model"))
         assertEquals("true", json["stream"]!!.jsonPrimitive.content)
         assertEquals("none", json.string("reasoning_effort"))
         val messages = json["messages"]!!.jsonArray.map { it.jsonObject }
@@ -176,14 +176,14 @@ class HomeGatewayTest {
 
     @Test
     fun `preparing the model loads it through Ollama's native API`() = runBlocking {
-        test.server.enqueue(MockResponse.Builder().body("""{"model":"qwen3:14b","done":true}""").build())
+        test.server.enqueue(MockResponse.Builder().body("""{"model":"gemma4:12b-it-q4_K_M","done":true}""").build())
         gateway.chatModel.prepare()
 
         val request = test.server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/api/generate", request.url.encodedPath)
         assertAuthorized(request)
-        assertEquals("""{"model":"qwen3:14b"}""", request.body!!.utf8())
+        assertEquals("""{"model":"gemma4:12b-it-q4_K_M"}""", request.body!!.utf8())
     }
 
     @Test

@@ -17,7 +17,7 @@ class GatewayConfigTest {
     fun `parses a valid address with the default models`() {
         val config = GatewayConfig.parse(" https://gw.example/ ")!!
         assertEquals("gw.example", config.baseUrl.host)
-        assertEquals("qwen3:14b", config.chatModel.name)
+        assertEquals("gemma4:12b-it-q4_K_M", config.chatModel.name)
         assertEquals(SpeechVoice.AUTO, config.speechVoice)
         assertEquals(ReasoningEffort.NONE, config.reasoningEffort)
     }
@@ -26,7 +26,7 @@ class GatewayConfigTest {
     fun `rejects plain HTTP and malformed values`() {
         assertThrows(IllegalArgumentException::class.java) { GatewayConfig.parse("http://gw.example/") }
         assertThrows(IllegalArgumentException::class.java) { GatewayConfig.parse("not a url") }
-        assertThrows(IllegalArgumentException::class.java) { ModelName.parse(" qwen3") }
+        assertThrows(IllegalArgumentException::class.java) { ModelName.parse(" gemma4") }
         assertThrows(IllegalArgumentException::class.java) { SpeechVoice.parse(" ") }
     }
 

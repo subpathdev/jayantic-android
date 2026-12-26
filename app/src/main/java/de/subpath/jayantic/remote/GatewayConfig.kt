@@ -3,7 +3,7 @@ package de.subpath.jayantic.remote
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** A model name as the gateway's services know it, e.g. `qwen3:14b`. Never blank. */
+/** A model name as the gateway's services know it, e.g. `gemma4:12b-it-q4_K_M`. Never blank. */
 @JvmInline
 value class ModelName private constructor(val name: String) {
     override fun toString(): String = name
@@ -33,7 +33,7 @@ value class SpeechVoice private constructor(val name: String) {
 
 /** How much the model may think before it answers. The wire values are the gateway's. */
 enum class ReasoningEffort(val wire: String) {
-    /** No thinking: a spoken answer can't wait for it (qwen3 thinks by default). */
+    /** No thinking: a spoken answer can't wait for it (gemma4 thinks by default). */
     NONE("none"),
     LOW("low"),
     MEDIUM("medium"),
@@ -49,7 +49,7 @@ enum class ReasoningEffort(val wire: String) {
  */
 class GatewayConfig(
     val baseUrl: HttpUrl,
-    val chatModel: ModelName = ModelName.parse("qwen3:14b"),
+    val chatModel: ModelName = ModelName.parse("gemma4:12b-it-q4_K_M"),
     val transcriptionModel: ModelName = ModelName.parse("deepdml/faster-whisper-large-v3-turbo-ct2"),
     val speechModel: ModelName = ModelName.parse("auto"),
     val speechVoice: SpeechVoice = SpeechVoice.AUTO,
