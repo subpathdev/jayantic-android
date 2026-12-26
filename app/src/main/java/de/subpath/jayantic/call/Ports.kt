@@ -77,6 +77,13 @@ interface CallSpeakerOutput : AutoCloseable {
     fun stop(): Duration
 }
 
+/** The audio of a call, when it is not the phone's own (the car, say): microphone, speaker and the audio state around them. */
+class CallAudio(
+    val microphone: CallMicrophone,
+    val speaker: CallSpeaker,
+    val environment: CallEnvironment,
+)
+
 /** The phone's audio state: mode, focus, route, calls and the network. */
 interface CallEnvironment {
     /** Takes the audio (communication mode, focus, a communication device). Throws [CallAudioException]. */

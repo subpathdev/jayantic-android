@@ -61,6 +61,7 @@ internal fun CallStatus.audioInfo(context: Context): String? {
             Route.HEADSET -> R.string.route_headset
             Route.EARPIECE -> R.string.route_earpiece
             Route.SPEAKERPHONE -> R.string.route_speakerphone
+            Route.CAR -> R.string.route_car
             Route.DEFAULT -> R.string.route_default
         },
     )

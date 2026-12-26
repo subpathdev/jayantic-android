@@ -1,6 +1,7 @@
 package de.subpath.jayantic.device
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
@@ -25,26 +26,37 @@ import java.util.concurrent.Executor
  * ringing or active phone call, headset plug and unplug, Bluetooth, and a change of network.
  * Leaving restores the mode and releases everything.
  */
-fun newCallEnvironment(context: Context, log: CallLog): CallEnvironment = AndroidCallEnvironment(context.applicationContext, log)
+fun newCallEnvironment(context: Context, log: CallLog): CallEnvironment =
+    AndroidCallEnvironment(context.applicationContext, log) { PhoneRouting() }
 
-private class AndroidCallEnvironment(private val context: Context, private val log: CallLog) : CallEnvironment {
-    override fun enter(): EnvironmentSession = Session(context, log)
+/**
+ * The audio state of a call in the car: audio focus as the assistant, phone calls and network
+ * changes watched, but the phone's audio mode and communication device left alone (see [CarRouting]).
+ */
+fun newCarCallEnvironment(context: Context, log: CallLog): CallEnvironment =
+    AndroidCallEnvironment(context.applicationContext, log) { CarRouting() }
+
+private class AndroidCallEnvironment(
+    private val context: Context,
+    private val log: CallLog,
+    private val routing: () -> CallRouting,
+) : CallEnvironment {
+    override fun enter(): EnvironmentSession = Session(context, log, routing())
 }
 
-private class Session(context: Context, private val log: CallLog) : EnvironmentSession {
+private class Session(context: Context, private val log: CallLog, private val routing: CallRouting) : EnvironmentSession {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { main.post(it) }
     private val shared = MutableSharedFlow<EnvironmentEvent>(extraBufferCapacity = EVENT_BUFFER)
-    private val previousMode = audio.mode
 
     override val events: Flow<EnvironmentEvent> = shared
     override var route: Route = Route.DEFAULT
         private set
 
     private val focusRequest: AudioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-        .setAudioAttributes(CALL_SPEECH)
+        .setAudioAttributes(routing.focusAttributes)
         .setOnAudioFocusChangeListener({ change ->
             log.line("audio focus change $change")
             when (change) {
@@ -82,16 +94,59 @@ private class Session(context: Context, private val log: CallLog) : EnvironmentS
         if (audio.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             throw CallAudioException("audio focus denied")
         }
-        audio.mode = AudioManager.MODE_IN_COMMUNICATION
-        route = selectDevice()
+        route = routing.enter(audio, log)
         audio.registerAudioDeviceCallback(deviceCallback, main)
         audio.addOnModeChangedListener(mainExecutor, modeListener)
         connectivity.registerDefaultNetworkCallback(networkCallback, main)
-        log.line("call audio: mode=IN_COMMUNICATION route=$route")
+        log.line("call audio: route=$route")
+    }
+
+    private fun devicesChanged() {
+        val next = routing.refresh(audio, log)
+        if (next != route) {
+            route = next
+            shared.tryEmit(EnvironmentEvent.RouteChanged(next))
+        }
+    }
+
+    override fun close() {
+        connectivity.unregisterNetworkCallback(networkCallback)
+        audio.removeOnModeChangedListener(modeListener)
+        audio.unregisterAudioDeviceCallback(deviceCallback)
+        routing.leave(audio)
+        audio.abandonAudioFocusRequest(focusRequest)
+    }
+
+    private companion object {
+        const val EVENT_BUFFER = 32
+    }
+}
+
+/**
+ * The phone's own audio: `MODE_IN_COMMUNICATION` and a communication device chosen by
+ * [chooseCommunicationDevice]. Leaving restores the mode.
+ */
+internal class PhoneRouting : CallRouting {
+    private var previousMode = AudioManager.MODE_NORMAL
+
+    override val focusAttributes: AudioAttributes = CALL_SPEECH
+
+    override fun enter(audio: AudioManager, log: CallLog): Route {
+        previousMode = audio.mode
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        log.line("call audio: mode=IN_COMMUNICATION")
+        return selectDevice(audio, log)
+    }
+
+    override fun refresh(audio: AudioManager, log: CallLog): Route = selectDevice(audio, log)
+
+    override fun leave(audio: AudioManager) {
+        audio.clearCommunicationDevice()
+        audio.mode = previousMode
     }
 
     /** Chooses and activates a communication device; never throws: without one the default is used. */
-    private fun selectDevice(): Route {
+    private fun selectDevice(audio: AudioManager, log: CallLog): Route {
         val devices = audio.availableCommunicationDevices
         val index = chooseCommunicationDevice(devices.map { kindOf(it.type) })
         if (index == null) {
@@ -108,32 +163,11 @@ private class Session(context: Context, private val log: CallLog) : EnvironmentS
         return if (ok) kindOf(device.type).route else Route.DEFAULT
     }
 
-    private fun devicesChanged() {
-        val next = selectDevice()
-        if (next != route) {
-            route = next
-            shared.tryEmit(EnvironmentEvent.RouteChanged(next))
-        }
-    }
-
-    override fun close() {
-        connectivity.unregisterNetworkCallback(networkCallback)
-        audio.removeOnModeChangedListener(modeListener)
-        audio.unregisterAudioDeviceCallback(deviceCallback)
-        audio.clearCommunicationDevice()
-        audio.mode = previousMode
-        audio.abandonAudioFocusRequest(focusRequest)
-    }
-
     private fun kindOf(type: Int): DeviceKind = when (type) {
         AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID -> DeviceKind.BLUETOOTH
         AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET -> DeviceKind.WIRED_HEADSET
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> DeviceKind.SPEAKER
         AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> DeviceKind.EARPIECE
         else -> DeviceKind.OTHER
-    }
-
-    private companion object {
-        const val EVENT_BUFFER = 32
     }
 }

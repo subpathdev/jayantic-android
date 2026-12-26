@@ -162,6 +162,13 @@ enum class Route(val headset: Boolean) {
     EARPIECE(false),
     SPEAKERPHONE(false),
 
+    /**
+     * The car's speakers and microphone (Android Auto). The head unit owns this path and its echo
+     * cancellation, so the route is not a headset by itself; the microphone reports whether it
+     * cancels echo.
+     */
+    CAR(false),
+
     /** No communication device could be chosen; the system default is used. */
     DEFAULT(false),
 }

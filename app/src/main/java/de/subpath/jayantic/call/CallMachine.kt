@@ -23,6 +23,9 @@ internal sealed interface Input {
     class AudioFailed(val reason: EndReason) : Input
 
     data object HangUp : Input
+
+    /** The user asked to stop the answer without speaking (a button). */
+    data object Interrupt : Input
 }
 
 /** What the session must do. Effects of one input run in order. */
@@ -107,6 +110,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             is Input.Environment -> environment(input.event, input.now)
             is Input.Audio -> audio(input)
             is Input.AudioFailed -> finish(input.reason)
+            Input.Interrupt -> interrupt()
             Input.HangUp -> {
                 hangingUp = true
                 finish(EndReason.USER)
@@ -177,6 +181,20 @@ internal class CallMachine(private val settings: CallSettings, private val detec
         out += Effect.Send(ClientMessage.SpeechStart(atMs(now)))
         out += Effect.SendAudio(frames)
         return out
+    }
+
+    /**
+     * The button: stops the answer that has a turn, like a barge-in without the user's voice. The
+     * service ends in `listening` after the `interrupt` (protocol section 5.1), so no speech follows.
+     */
+    private fun interrupt(): List<Effect> {
+        val turn = answerTurn ?: return emptyList()
+        discardUpTo = maxOf(discardUpTo ?: turn, turn)
+        answerTurn = null
+        awaitingAnswer = false
+        voiceEnd = null
+        state = CallState.LISTENING
+        return listOf(Effect.Barge(turn), Effect.Log("answer interrupted by button"))
     }
 
     private fun atMs(now: Instant): Long = Duration.between(begun ?: now, now).toMillis()

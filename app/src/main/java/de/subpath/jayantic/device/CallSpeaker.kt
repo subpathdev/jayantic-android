@@ -17,14 +17,29 @@ internal val CALL_SPEECH: AudioAttributes = AudioAttributes.Builder()
     .build()
 
 /**
- * The speaker for calls: an [AudioTrack] that knows exactly how much of each turn it has played
- * (from the play head), so a barge-in can tell the service what the user heard.
+ * Assistant speech: what the car's audio system plays through its speakers and ducks media for.
+ * The head unit, not the phone's echo canceller, is the reference for the car microphone.
  */
-fun newCallSpeaker(): CallSpeaker = object : CallSpeaker {
-    override fun open(): CallSpeakerOutput = AudioTrackOutput()
+internal val CAR_SPEECH: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+    .build()
+
+/**
+ * The speaker for calls: an [AudioTrack] that knows exactly how much of each turn it has played
+ * (from the play head), so a barge-in can tell the service what the user heard. [attributes]
+ * say what the sound is; the phone's calls use voice communication.
+ */
+fun newCallSpeaker(): CallSpeaker = AudioTrackSpeaker(CALL_SPEECH)
+
+/** The speaker for calls in the car: assistant speech, which Android Auto plays through the car's speakers. */
+fun newCarCallSpeaker(): CallSpeaker = AudioTrackSpeaker(CAR_SPEECH)
+
+private class AudioTrackSpeaker(private val attributes: AudioAttributes) : CallSpeaker {
+    override fun open(): CallSpeakerOutput = AudioTrackOutput(attributes)
 }
 
-private class AudioTrackOutput : CallSpeakerOutput {
+private class AudioTrackOutput(private val attributes: AudioAttributes) : CallSpeakerOutput {
     private val lock = Any()
     private val ledger = PlaybackLedger()
     private var track: AudioTrack? = null
@@ -98,7 +113,7 @@ private class AudioTrackOutput : CallSpeakerOutput {
         if (minBuffer <= 0) throw CallAudioException("$hz mono PCM is not supported ($minBuffer)")
         val created = try {
             AudioTrack.Builder()
-                .setAudioAttributes(CALL_SPEECH)
+                .setAudioAttributes(attributes)
                 .setAudioFormat(format)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 // One second: the service sends at most 400 ms ahead, so a write never waits for room.

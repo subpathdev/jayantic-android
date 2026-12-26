@@ -40,6 +40,10 @@
     <string name="route_earpiece">earpiece</string>
     <string name="route_speakerphone">speaker</string>
     <string name="route_default">default output</string>
+    <string name="route_car">car</string>
+    <string name="call_interrupt">Interrupt</string>
+    <string name="car_call_not_started">The call could not be started from the car. Start it on the phone.</string>
+    <string name="car_call_needs_permission">Allow the microphone on the phone.</string>
     <string name="call_first_audio">Last answer: first audio %1$d ms after your last word</string>
     <string name="notice_session_restarted">The service lost the call and started a new one; it doesn\'t remember what you said before.</string>
     <string name="notice_answer_failed">The last answer failed. Please ask again.</string>

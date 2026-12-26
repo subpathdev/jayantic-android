@@ -1,0 +1,74 @@
+package de.subpath.jayantic.device
+
+import android.annotation.SuppressLint
+import androidx.car.app.CarContext
+import androidx.car.app.media.CarAudioRecord
+import de.subpath.jayantic.call.CallAudioException
+import de.subpath.jayantic.call.CallLog
+import de.subpath.jayantic.call.CallMicStream
+import de.subpath.jayantic.call.CallMicrophone
+import de.subpath.jayantic.call.SignalProcessing
+
+/**
+ * The car's microphone for calls, read through the car app library ([CarAudioRecord], 16 kHz mono
+ * PCM, car API level 5). The head unit delivers the signal after its own processing, and with the
+ * speaker playing it does not feed the assistant's voice back (checked in a car with barge-in by
+ * voice), so the stream reports echo cancellation as on and the call stays full duplex. A head
+ * unit that does not cancel echo would need [SignalProcessing] to say so here; the call then falls
+ * back to half duplex on its own.
+ */
+fun newCarCallMicrophone(carContext: CarContext, log: CallLog): CallMicrophone = CarCallMicrophone(carContext, log)
+
+private class CarCallMicrophone(private val carContext: CarContext, private val log: CallLog) : CallMicrophone {
+    // The permission is checked by the caller; a missing one surfaces as SecurityException below.
+    @SuppressLint("MissingPermission")
+    override fun open(): CallMicStream {
+        if (carContext.carAppApiLevel < MIN_CAR_API) {
+            throw CallAudioException("car API level ${carContext.carAppApiLevel} < $MIN_CAR_API")
+        }
+        val record = try {
+            CarAudioRecord.create(carContext).also { it.startRecording() }
+        } catch (e: SecurityException) {
+            throw CallAudioException("no microphone permission", e)
+        } catch (e: IllegalStateException) {
+            throw CallAudioException("car microphone did not start", e)
+        }
+        log.line("car microphone: opened through CarAudioRecord, head unit's echo cancellation assumed")
+        return Stream(record)
+    }
+
+    private class Stream(private val record: CarAudioRecord) : CallMicStream {
+        @Volatile private var closed = false
+        private var bytes = ByteArray(0)
+
+        override val processing = SignalProcessing(echoCancellation = true, noiseSuppression = true)
+
+        override fun read(buffer: ShortArray): Int {
+            if (closed) return -1
+            if (bytes.size != buffer.size * 2) bytes = ByteArray(buffer.size * 2)
+            val n = record.read(bytes, 0, bytes.size)
+            if (n < 0) return n
+            return pcm16le(bytes, n, buffer)
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            // stopRecording() makes a blocked read return.
+            record.stopRecording()
+        }
+    }
+
+    private companion object {
+        const val MIN_CAR_API = 5
+    }
+}
+
+/** Converts [byteCount] bytes of 16-bit little-endian PCM to samples; returns how many. */
+internal fun pcm16le(bytes: ByteArray, byteCount: Int, out: ShortArray): Int {
+    val samples = byteCount / 2
+    for (i in 0 until samples) {
+        out[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort()
+    }
+    return samples
+}

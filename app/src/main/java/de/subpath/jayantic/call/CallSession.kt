@@ -38,6 +38,12 @@ interface Call {
 
     /** Ends the call: says goodbye to the service and stops. Safe from any thread. */
     fun hangUp()
+
+    /**
+     * Stops the answer that plays (a button instead of the voice). Does nothing while no answer
+     * plays. Safe from any thread.
+     */
+    fun interrupt()
 }
 
 /** Creates a [Call]; blocking audio I/O runs on [io]. */
@@ -69,6 +75,10 @@ private class CallSession(
 
     override fun hangUp() {
         inbox.trySend(Input.HangUp)
+    }
+
+    override fun interrupt() {
+        inbox.trySend(Input.Interrupt)
     }
 
     override suspend fun run(): EndReason {
@@ -285,15 +295,28 @@ interface CallRunner {
 
     val level: StateFlow<Level>
 
+    /**
+     * Sets the audio the next call uses instead of the phone's own; null (the default) is the
+     * phone's. Whoever starts the call from another place (the car screen) sets it first; the
+     * next [start] takes it and clears it, also when a call is running and nothing starts.
+     */
+    fun useAudio(audio: CallAudio?)
+
     /** Starts a call; returns its job, or null if one is running. [onEnd] gets the reason. */
     fun start(onEnd: (EndReason) -> Unit): Job?
 
     fun hangUp()
+
+    /** Stops the answer that plays; see [Call.interrupt]. */
+    fun interrupt()
 }
 
-fun newCallRunner(factory: () -> Call, scope: CoroutineScope): CallRunner = ScopedCallRunner(factory, scope)
+/** [factory] builds a call with the given audio, or with the phone's own for null. */
+fun newCallRunner(factory: (CallAudio?) -> Call, scope: CoroutineScope): CallRunner = ScopedCallRunner(factory, scope)
 
-private class ScopedCallRunner(private val factory: () -> Call, private val scope: CoroutineScope) : CallRunner {
+private class ScopedCallRunner(private val factory: (CallAudio?) -> Call, private val scope: CoroutineScope) : CallRunner {
+    private var nextAudio: CallAudio? = null
+
     private val mutableStatus = MutableStateFlow(CallStatus())
     private val mutableLevel = MutableStateFlow(Level.SILENCE)
     private var current: Job? = null
@@ -303,9 +326,16 @@ private class ScopedCallRunner(private val factory: () -> Call, private val scop
     override val level: StateFlow<Level> = mutableLevel
 
     @Synchronized
+    override fun useAudio(audio: CallAudio?) {
+        nextAudio = audio
+    }
+
+    @Synchronized
     override fun start(onEnd: (EndReason) -> Unit): Job? {
+        val audio = nextAudio
+        nextAudio = null
         if (current?.isActive == true) return null
-        val next = factory()
+        val next = factory(audio)
         call = next
         mutableStatus.value = CallStatus(state = CallState.CONNECTING)
         return scope.launch {
@@ -328,6 +358,11 @@ private class ScopedCallRunner(private val factory: () -> Call, private val scop
     override fun hangUp() {
         call?.hangUp()
     }
+
+    @Synchronized
+    override fun interrupt() {
+        call?.interrupt()
+    }
 }
 
 
@@ -344,4 +379,6 @@ fun newFailedCall(reason: EndReason): Call = object : Call {
     }
 
     override fun hangUp() = Unit
+
+    override fun interrupt() = Unit
 }
