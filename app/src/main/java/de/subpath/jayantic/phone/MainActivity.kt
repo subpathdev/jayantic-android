@@ -28,7 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
 import de.subpath.jayantic.parts
-import de.subpath.jayantic.voice.SessionResult
+import de.subpath.jayantic.voice.TurnResult
 import java.time.Instant
 
 /** Phone screen: a large microphone button that starts a test session, and the recent results. */
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VoiceTestScreen(results: List<SessionResult>, onStart: () -> Unit) {
+private fun VoiceTestScreen(results: List<TurnResult>, onStart: () -> Unit) {
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
