@@ -35,6 +35,7 @@ android {
 
         buildConfigField("String", "GATEWAY_URL", localString("jayantic.gatewayUrl"))
         buildConfigField("String", "GATEWAY_API_KEY", localString("jayantic.apiKey"))
+        buildConfigField("String", "CALL_URL", localString("jayantic.callUrl"))
     }
 
     buildTypes {

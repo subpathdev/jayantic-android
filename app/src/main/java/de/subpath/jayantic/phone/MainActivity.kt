@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val results by log.results.collectAsState()
                 val status by turn.status.collectAsState()
-                VoiceScreen(status.label(this), results, onStart = ::startSession)
+                VoiceScreen(status.label(this), results, onStart = ::startSession, onCall = { CallActivity.open(this) })
             }
         }
     }
@@ -78,19 +79,32 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VoiceScreen(status: String?, results: List<TurnResult>, onStart: () -> Unit) {
+private fun VoiceScreen(status: String?, results: List<TurnResult>, onStart: () -> Unit, onCall: () -> Unit) {
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            MicButton(
-                onClick = onStart,
-                enabled = status == null,
-                label = status ?: stringResource(R.string.ask),
+            Row(
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp),
-            )
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                MicButton(
+                    onClick = onStart,
+                    enabled = status == null,
+                    label = status ?: stringResource(R.string.ask),
+                    icon = R.drawable.ic_mic,
+                    description = stringResource(R.string.ask),
+                )
+                MicButton(
+                    onClick = onCall,
+                    enabled = true,
+                    label = stringResource(R.string.call),
+                    icon = R.drawable.ic_call,
+                    description = stringResource(R.string.call),
+                )
+            }
             if (results.isEmpty()) {
                 Text(stringResource(R.string.no_results))
             }
@@ -113,13 +127,20 @@ private fun TurnCard(result: TurnResult) {
 
 /** A large round microphone button, easy to hit without looking. */
 @Composable
-private fun MicButton(onClick: () -> Unit, enabled: Boolean, label: String, modifier: Modifier = Modifier) {
+private fun MicButton(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    label: String,
+    icon: Int,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(160.dp)) {
+        FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(128.dp)) {
             Icon(
-                painter = painterResource(R.drawable.ic_mic),
-                contentDescription = stringResource(R.string.ask),
-                modifier = Modifier.size(80.dp),
+                painter = painterResource(icon),
+                contentDescription = description,
+                modifier = Modifier.size(64.dp),
             )
         }
         Text(

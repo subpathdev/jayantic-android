@@ -6,6 +6,9 @@ answer, in the car through Android Auto's audio. No tools and no conversation hi
 phone talks to the home services directly over HTTPS. **It works on the home Wi-Fi only** (see
 [Network](#network)).
 
+A second mode, **Call**, keeps one WebSocket open to the Jayantic call service and talks in both
+directions without a button per question (see [Call mode](#call-mode)).
+
 Later versions add tools, history, WireGuard and the **phone bridge** (a foreground service that
 dials out and lets the server start apps such as Spotify). Both live in this one app, so they
 share the network path, the device token, the foreground service and the Android Auto entry.
@@ -47,6 +50,43 @@ adb logcat -s JayanticVoice
 
 The phone screen also shows the transcript and the answer; the car screen and the log don't.
 
+## Call mode
+
+Tap **Call** next to **Ask** on the main screen, then **Start call**. A call is one WebSocket to the
+call service (protocol: `docs/protocol.md` of the jayantic-call repository; JSON control
+messages plus binary 16 kHz mono PCM frames). The app finds speech itself (an energy endpointer
+that follows the noise floor), sends only the speech, plays the streamed answer and **lets you
+interrupt it**: speech for 250 ms while the answer plays or is being prepared stops playback at
+once and sends `interrupt` with the exact number of milliseconds that were played, so the service
+keeps only what you heard. The call survives screen off and the app in the background (a
+foreground service of type `microphone`, with a **Hang up** action in the notification).
+
+| Topic | Behaviour |
+| :--- | :--- |
+| Audio | `AudioRecord` with `VOICE_COMMUNICATION`, the platform `AcousticEchoCanceler` and `NoiseSuppressor` where the device has them (`adb logcat -s JayanticCall` says whether each is on); `AudioTrack` as voice communication; audio mode `MODE_IN_COMMUNICATION`; audio focus. |
+| Route | A Bluetooth headset first, then a wired or USB headset, else the loudspeaker. Plugging in or out switches while the call runs. Without a headset **and** without echo cancellation the call is half duplex (the microphone is ignored while the assistant speaks) because it would hear itself; the screen shows the route and whether echo cancellation is on. |
+| Reconnect | A dropped connection is resumed with the session id: at once, then 0.5, 1, 2 and every 4 s; at once again when Android reports a new network; gives up after 60 s. An answer cut off by the drop is not replayed. An unknown session starts a new call and the screen says that the service forgot what was said. |
+| Token | Asked per connection and per renewal from the `TokenSource` (the static key for now). On `token.expiring` the app sends a fresh `token`; a refused renewal is retried three times. |
+| Phone and focus | A ringing phone or another app taking the audio for a moment **pauses** the call (playback stops, the microphone is ignored, the screen says so) and it goes on when the audio is back. A phone call that is answered, or another app taking the audio for good, **ends** the call. |
+| Endings | The screen says why a call ended: hung up, 30 minutes reached, two minutes of silence, replaced by another call, refused key, service busy, connection lost for a minute, microphone or speaker failed, phone call, focus lost. |
+
+Measurements go to `adb logcat -s JayanticCall` without what was said: time to connect and to
+`ready`, last word to first audio, how long stopping playback took on a barge-in, state changes,
+reconnects.
+
+The service address comes from `jayantic.callUrl` in `local.properties` and can be changed in the
+settings at the bottom of the call screen (saved on the phone; "Use default" goes back):
+
+```properties
+jayantic.callUrl=wss://mcp.subpath.de/voice/v1/call
+```
+
+Release builds only accept `wss://`. **Debug builds also accept `ws://`** (a debug-only network
+security config), for a development service on the home network. The call uses the same static key
+as the voice turn (`jayantic.apiKey`, sent as the bearer token) until the ADR-0030 login exists.
+Permissions: the microphone (required), notifications, Bluetooth (to see a headset) and, on
+Android 17, the local network.
+
 ## Network
 
 The gateway's hostname resolves to a **LAN address**, so the app reaches it **on the home Wi-Fi
@@ -62,6 +102,7 @@ in the repository root (git-ignored); the build copies them into `BuildConfig`:
 ```properties
 jayantic.gatewayUrl=https://<gateway host>/
 jayantic.apiKey=<the phone's gateway API key>
+jayantic.callUrl=wss://<call service host>/voice/v1/call   # optional, for call mode
 ```
 
 The URL is the gateway's OpenAI-compatible root (`/v1/...` is appended) and must be HTTPS. The
@@ -235,22 +276,37 @@ the hosts in `app/src/main/res/values/hosts_allowlist.xml`.
 
 ```
 app/src/main/java/de/subpath/jayantic/
+  call/      domain of the call mode: CallMachine (the rules: states, barge-in, reconnect with
+             backoff, token renewal, endings, pause on phone or focus loss; no I/O), SpeechDetector
+             (energy endpointer with debounce), CallSession (executes the machine's effects against
+             the ports), CallRunner (one call at a time on the app scope), values (SessionId,
+             TurnId, CallToken, CallState, EndReason, Route), the messages and the ports
+             (CallTransport, CallTokens, CallMicrophone, CallSpeaker, CallEnvironment, CallClock, CallLog)
   voice/     domain: the VoiceTurn use case, its rules (Endpointer, SentenceSplitter), values
              (Transcript, Sentence, AudioClip, SampleRate, Language), results and the ports
              (Microphone, Backend, SpeechToText, ChatModel, TextToSpeech, AudioPlayer,
              Announcer, LockState, Clock, TurnLog), TurnRunner (turns on an app-wide scope)
   remote/    adapters for the home gateway over HTTPS (OkHttp): backend wake check, speech-to-text,
              streamed chat, text-to-speech, the WAV format, the gateway config (typed model,
-             voice and reasoning effort) and the TokenSource (static key for now)
+             voice and reasoning effort) and the TokenSource (static key for now); for calls the
+             WebSocket transport, its wire types (the only place that knows the JSON and the
+             binary frame layout) and the call config
   device/    adapters on the phone: phone and car microphone, AudioTrack playback with focus
-             handling, the phone's own text-to-speech for notices, keyguard lock state
-  phone/     phone transport: MainActivity (Compose) and the microphone foreground service
+             handling, the phone's own text-to-speech for notices, keyguard lock state; for calls
+             the echo-cancelled microphone, the speaker with played-time ledger, the audio
+             environment (mode, focus, route, phone calls, network) and the saved call address
+  phone/     phone transport: MainActivity (Compose), the microphone foreground service of a
+             voice turn, and for calls the call screen and the call foreground service
   car/       Android Auto transport: CarAppService, session and the voice screen
   JayanticApp.kt  wires the parts once per process (gateway config from BuildConfig)
 app/src/test/
   voice/     the use case and the runner against fakes in virtual time; table tests for the rules
-  remote/    the gateway adapters against a local HTTPS MockWebServer; WAV and config tests
-  device/    the plain rules behind playback focus, stall detection and notice language
+  remote/    the gateway adapters against a local HTTPS MockWebServer; WAV and config tests; the call
+             transport against a MockWebServer WebSocket, the wire format and the call config
+  device/    the plain rules behind playback focus, stall detection and notice language; the
+             playback ledger and the route policy of calls
+  call/      the machine (table tests: barge-in, reconnect, renewal, endings), the detector and the
+             session against fakes in virtual time
 ```
 
 The domain knows nothing about Android or HTTP; adapters implement its ports, and the phone and
@@ -265,7 +321,10 @@ car transports only use the domain's interfaces.
   to start the microphone service from the phone app while it is visible.
 - Speech spoken in the first half second after the tap is taken for background noise by the
   endpointer, so don't talk before the status says "Ich höre…".
-- One turn, no history, no tools.
+- One turn, no history, no tools. Calls keep a short history on the service but have no tools.
+- **Calls:** the phone's echo cancellation is device dependent (the screen shows whether it is
+  on); with the phone's loudspeaker a headset is more reliable. A call needs the call service
+  reachable (home Wi-Fi until it has a public address). Android Auto has no call mode.
 
 ## About Jayantic
 

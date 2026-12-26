@@ -3,7 +3,27 @@ package de.subpath.jayantic
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import de.subpath.jayantic.call.Call
+import de.subpath.jayantic.call.CallClock
+import de.subpath.jayantic.call.CallLog
+import de.subpath.jayantic.call.CallPorts
+import de.subpath.jayantic.call.CallRunner
+import de.subpath.jayantic.call.CallSettings
+import de.subpath.jayantic.call.EndReason
+import de.subpath.jayantic.call.newCall
+import de.subpath.jayantic.call.newCallRunner
+import de.subpath.jayantic.call.newFailedCall
+import de.subpath.jayantic.device.CallUrlStore
 import de.subpath.jayantic.device.newAudioTrackPlayer
+import de.subpath.jayantic.device.newCallEnvironment
+import de.subpath.jayantic.device.newCallMicrophone
+import de.subpath.jayantic.device.newCallSpeaker
+import de.subpath.jayantic.device.newCallUrlStore
+import de.subpath.jayantic.remote.CallConfig
+import de.subpath.jayantic.remote.TokenSource
+import de.subpath.jayantic.remote.newCallHttpClient
+import de.subpath.jayantic.remote.newCallTokens
+import de.subpath.jayantic.remote.newOkHttpCallTransport
 import de.subpath.jayantic.device.newKeyguardLockState
 import de.subpath.jayantic.device.newSpeechAnnouncer
 import de.subpath.jayantic.remote.AccessToken
@@ -30,6 +50,9 @@ import java.time.Instant
 /** Logcat tag for turn results: `adb logcat -s JayanticVoice`. */
 const val LOG_TAG = "JayanticVoice"
 
+/** Logcat tag for calls: `adb logcat -s JayanticCall`. */
+const val CALL_LOG_TAG = "JayanticCall"
+
 /** Wires the parts once per process. Transports get them through [Context.parts]. */
 class JayanticApp : Application() {
     lateinit var parts: Parts
@@ -38,7 +61,8 @@ class JayanticApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val log = newInMemoryTurnLog(capacity = 20)
-        val gateway = gateway()
+        val tokens = tokenSource()
+        val gateway = gateway(tokens)
         val turn = newVoiceTurn(
             VoicePorts(
                 backend = gateway.backend,
@@ -56,29 +80,70 @@ class JayanticApp : Application() {
         )
         // Turns outlive any screen: they run on the application's scope.
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        parts = Parts(log = log, turn = turn, runner = newTurnRunner(turn, scope))
+        val callUrls = newCallUrlStore(this)
+        parts = Parts(
+            log = log,
+            turn = turn,
+            runner = newTurnRunner(turn, scope),
+            call = newCallRunner({ newCallNow(tokens, callUrls) }, scope),
+            callUrls = callUrls,
+        )
+    }
+
+    private val callHttp by lazy { newCallHttpClient() }
+
+    /** A call to the service at the address chosen now (settings, else local.properties). */
+    private fun newCallNow(tokens: TokenSource?, urls: CallUrlStore): Call {
+        val config = try {
+            CallConfig.parse(urls.saved() ?: BuildConfig.CALL_URL, allowCleartext = BuildConfig.DEBUG)
+        } catch (e: IllegalArgumentException) {
+            Log.e(CALL_LOG_TAG, "call URL is invalid: ${e.message}")
+            null
+        }
+        if (config == null || tokens == null) {
+            Log.w(CALL_LOG_TAG, "call not configured: set jayantic.callUrl in local.properties or in the call settings")
+            return newFailedCall(EndReason.NOT_CONFIGURED)
+        }
+        Log.i(CALL_LOG_TAG, "call service: $config")
+        val log = CallLog { Log.i(CALL_LOG_TAG, it) }
+        return newCall(
+            CallPorts(
+                transport = newOkHttpCallTransport(config, callHttp),
+                tokens = newCallTokens(tokens),
+                microphone = newCallMicrophone(log),
+                speaker = newCallSpeaker(),
+                environment = newCallEnvironment(this, log),
+                clock = CallClock { Instant.now() },
+                log = log,
+            ),
+            CallSettings(version = BuildConfig.VERSION_NAME),
+        )
+    }
+
+    /** The static key from local.properties, or null if there is none. Bootstrap until ADR-0030's login. */
+    private fun tokenSource(): TokenSource? {
+        if (BuildConfig.GATEWAY_API_KEY.isBlank()) return null
+        return try {
+            newStaticTokenSource(AccessToken.parse(BuildConfig.GATEWAY_API_KEY.trim()))
+        } catch (e: IllegalArgumentException) {
+            Log.e(LOG_TAG, "API key is invalid: ${e.message}")
+            null
+        }
     }
 
     /** The gateway from local.properties (BuildConfig), or one that says what is missing. */
-    private fun gateway(): HomeGateway {
+    private fun gateway(tokens: TokenSource?): HomeGateway {
         val config = try {
             GatewayConfig.parse(BuildConfig.GATEWAY_URL)
         } catch (e: IllegalArgumentException) {
             Log.e(LOG_TAG, "gateway config is invalid: ${e.message}")
             return newUnconfiguredGateway("invalid gateway config: ${e.message}")
         }
-        if (config == null || BuildConfig.GATEWAY_API_KEY.isBlank()) {
+        if (config == null || tokens == null) {
             Log.w(LOG_TAG, "gateway not configured: set jayantic.gatewayUrl and jayantic.apiKey in local.properties")
             return newUnconfiguredGateway("not configured")
         }
-        // Bootstrap until ADR-0030's login: the static key from local.properties.
-        val token = try {
-            AccessToken.parse(BuildConfig.GATEWAY_API_KEY.trim())
-        } catch (e: IllegalArgumentException) {
-            Log.e(LOG_TAG, "API key is invalid: ${e.message}")
-            return newUnconfiguredGateway("invalid API key")
-        }
-        return newHomeGateway(config, newStaticTokenSource(token), newGatewayHttpClient())
+        return newHomeGateway(config, tokens, newGatewayHttpClient())
     }
 }
 
@@ -87,6 +152,8 @@ class Parts(
     val log: ObservableTurnLog,
     val turn: VoiceTurn,
     val runner: TurnRunner,
+    val call: CallRunner,
+    val callUrls: CallUrlStore,
 )
 
 val Context.parts: Parts

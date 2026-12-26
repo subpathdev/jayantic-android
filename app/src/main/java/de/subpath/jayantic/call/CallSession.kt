@@ -330,3 +330,18 @@ private class ScopedCallRunner(private val factory: () -> Call, private val scop
     }
 }
 
+
+/** A call that cannot start ([reason], e.g. no address configured): it ends at once. */
+fun newFailedCall(reason: EndReason): Call = object : Call {
+    private val state = MutableStateFlow(CallStatus())
+
+    override val status: StateFlow<CallStatus> = state
+    override val level: StateFlow<Level> = MutableStateFlow(Level.SILENCE)
+
+    override suspend fun run(): EndReason {
+        state.value = CallStatus(state = CallState.ENDED, ended = reason)
+        return reason
+    }
+
+    override fun hangUp() = Unit
+}
