@@ -71,6 +71,9 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     private var answerTurn: TurnId? = null
     private var discardUpTo: TurnId? = null
     private var awaitingAnswer = false
+
+    /** We interrupted before the service named the turn: its late messages are dropped until it says it is cancelled. */
+    private var awaitingCancel = false
     private var voiceEnd: Instant? = null
 
     private var attempt = 0
@@ -139,6 +142,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             is Detection.Started -> speechStarted(d.frames, busy, input.now)
             Detection.Speech -> listOf(Effect.SendAudio(listOf(input.frame)))
             is Detection.Ended -> {
+                awaitingCancel = false
                 awaitingAnswer = true
                 voiceEnd = input.now.minus(d.quiet)
                 state = CallState.THINKING
@@ -159,6 +163,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
         if (busy) {
             // Barge-in: stop and flush playback first, then tell the service how much was heard.
             val turn = answerTurn
+            awaitingCancel = turn == null
             out += Effect.Barge(turn)
             turn?.let { discardUpTo = maxOf(discardUpTo ?: it, it) }
             answerTurn = null
@@ -186,7 +191,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             if (!paused) mapState(event.state)?.let { state = it }
             emptyList()
         }
-        is ServerEvent.Transcript -> {
+        is ServerEvent.Transcript -> if (awaitingCancel) emptyList() else {
             answerTurn = event.turn
             lastTurn = maxOf(lastTurn ?: event.turn, event.turn)
             transcript = event.text
@@ -194,7 +199,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             emptyList()
         }
         is ServerEvent.ReplyText -> {
-            if (discarded(event.turn) || paused) {
+            if (discarded(event.turn) || paused || awaitingCancel) {
                 emptyList()
             } else {
                 reply = if (event.sentence == 0 || reply == null) event.text else "$reply ${event.text}"
@@ -212,6 +217,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             emptyList()
         }
         is ServerEvent.TurnCancelled -> {
+            awaitingCancel = false
             discardUpTo = maxOf(discardUpTo ?: event.turn, event.turn)
             if (answerTurn == event.turn) {
                 answerTurn = null
@@ -271,7 +277,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     }
 
     private fun audioFrame(event: ServerEvent.Audio, now: Instant): List<Effect> {
-        if (discarded(event.turn) || paused) return emptyList()
+        if (discarded(event.turn) || paused || awaitingCancel) return emptyList()
         answerTurn = maxOf(answerTurn ?: event.turn, event.turn)
         val out = mutableListOf<Effect>()
         voiceEnd?.let {

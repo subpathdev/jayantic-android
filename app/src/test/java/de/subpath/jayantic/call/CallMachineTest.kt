@@ -155,6 +155,31 @@ class CallMachineTest {
     }
 
     @Test
+    fun `late answer of a turn interrupted before it was named is dropped until it is cancelled`() {
+        connect()
+        mic(Frames.quiet(20) + Frames.loud(30) + Frames.quiet(25))
+        server(ServerEvent.State(ServiceState.THINKING))
+        mic(Frames.loud(12), busy = true) // barge-in while the question is still being transcribed
+        assertTrue(server(ServerEvent.Transcript(turn(1), "alt")).isEmpty())
+        assertTrue(server(ServerEvent.Audio(turn(1), 0, ShortArray(10))).isEmpty())
+        assertNull(machine.status().transcript)
+        server(ServerEvent.TurnCancelled(turn(1)))
+        server(ServerEvent.Transcript(turn(2), "neu"))
+        assertEquals(1, server(ServerEvent.Audio(turn(2), 0, ShortArray(10))).all<Effect.Play>().size)
+    }
+
+    @Test
+    fun `the new utterance ending lets the next turn through even if no cancel arrived`() {
+        connect()
+        mic(Frames.quiet(20) + Frames.loud(30) + Frames.quiet(25))
+        server(ServerEvent.State(ServiceState.THINKING))
+        mic(Frames.loud(12), busy = true)
+        mic(Frames.loud(20) + Frames.quiet(25))
+        server(ServerEvent.Transcript(turn(1), "neu"))
+        assertEquals(1, server(ServerEvent.Audio(turn(1), 0, ShortArray(10))).all<Effect.Play>().size)
+    }
+
+    @Test
     fun `without echo cancellation and without a headset the microphone is ignored while speaking`() {
         machine.handle(Input.Audio(SignalProcessing(false, false), Route.SPEAKERPHONE))
         machine.handle(Input.Begin(now()))
