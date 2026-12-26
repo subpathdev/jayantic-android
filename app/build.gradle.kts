@@ -1,6 +1,21 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+// The home gateway's address and API key come from local.properties (git-ignored), never
+// from the repo. Without them the app builds and says "not configured" (CI builds that way).
+val local = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+
+fun localString(name: String): String {
+    val value = local.getProperty(name, "").trim()
+    require(value.none { it == '"' || it == '\\' }) { "$name must not contain quotes or backslashes" }
+    return "\"$value\""
 }
 
 android {
@@ -17,6 +32,9 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "GATEWAY_URL", localString("jayantic.gatewayUrl"))
+        buildConfigField("String", "GATEWAY_API_KEY", localString("jayantic.apiKey"))
     }
 
     buildTypes {
@@ -27,6 +45,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -49,7 +68,11 @@ dependencies {
     implementation(libs.androidx.car.app)
     implementation(libs.androidx.car.app.projected)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
 }
