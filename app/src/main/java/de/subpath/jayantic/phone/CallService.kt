@@ -91,6 +91,8 @@ class CallService : Service() {
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
+            // Nothing private in it, and "Hang up" must work from the lock screen of a call that outlives the screen.
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setUsesChronometer(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.call_hang_up), hangUp).build())
