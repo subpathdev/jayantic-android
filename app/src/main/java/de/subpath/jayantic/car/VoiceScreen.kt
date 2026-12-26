@@ -86,7 +86,7 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
         invalidate()
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                parts.probe.run(Trigger.CAR_SCREEN, requestedAt, newCarMicrophone(carContext))
+                parts.turn.run(Trigger.CAR_SCREEN, requestedAt, newCarMicrophone(carContext))
             }
             Log.i(LOG_TAG, result.summary())
             running = false

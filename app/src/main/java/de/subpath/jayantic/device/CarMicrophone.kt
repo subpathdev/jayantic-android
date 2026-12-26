@@ -10,6 +10,7 @@ import androidx.car.app.media.CarAudioRecord
 import de.subpath.jayantic.voice.Microphone
 import de.subpath.jayantic.voice.MicrophoneStream
 import de.subpath.jayantic.voice.MicrophoneUnavailableException
+import de.subpath.jayantic.voice.SampleRate
 
 /**
  * Creates the car's microphone, reached through the car app library. Needs car API level 5
@@ -19,6 +20,7 @@ fun newCarMicrophone(carContext: CarContext): Microphone = CarMicrophone(carCont
 
 private class CarMicrophone(private val carContext: CarContext) : Microphone {
     override val name = "car"
+    override val sampleRate = SampleRate.of(SAMPLE_RATE)
 
     // The permission is checked by the caller; a missing one surfaces as SecurityException below.
     @SuppressLint("MissingPermission")

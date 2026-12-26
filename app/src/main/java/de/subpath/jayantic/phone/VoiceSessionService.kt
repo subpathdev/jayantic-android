@@ -41,7 +41,7 @@ class VoiceSessionService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
         scope.launch {
-            val result = parts.probe.run(Trigger.PHONE_BUTTON, requestedAt, newPhoneMicrophone())
+            val result = parts.turn.run(Trigger.PHONE_BUTTON, requestedAt, newPhoneMicrophone())
             Log.i(LOG_TAG, result.summary())
             stopSelf(startId)
         }
