@@ -198,6 +198,50 @@ class CallMachineTest {
     }
 
     @Test
+    fun `the car with echo cancellation allows barge-in`() {
+        machine.handle(Input.Audio(SignalProcessing(echoCancellation = true, noiseSuppression = true), Route.CAR))
+        machine.handle(Input.Begin(now()))
+        server(ready())
+        server(ServerEvent.State(ServiceState.SPEAKING))
+        assertTrue(mic(Frames.loud(12), busy = true).any { it is Effect.Barge })
+    }
+
+    @Test
+    fun `the car is not a headset, so without echo cancellation it falls back to half duplex`() {
+        machine.handle(Input.Audio(SignalProcessing(false, false), Route.CAR))
+        machine.handle(Input.Begin(now()))
+        server(ready())
+        server(ServerEvent.State(ServiceState.SPEAKING))
+        assertTrue(mic(Frames.loud(40), busy = true).isEmpty())
+    }
+
+    @Test
+    fun `the interrupt button stops the answer and goes back to listening without speech`() {
+        speaking()
+        val fx = machine.handle(Input.Interrupt)
+        assertEquals(turn(1), (fx.first() as Effect.Barge).turn)
+        assertTrue(fx.sent().isEmpty()) // the interrupt message is sent by the barge itself
+        assertEquals(CallState.LISTENING, machine.status().state)
+        assertTrue(server(ServerEvent.Audio(turn(1), 1, ShortArray(10))).isEmpty())
+        server(ServerEvent.Transcript(turn(2), "Neu"))
+        assertEquals(1, server(ServerEvent.Audio(turn(2), 0, ShortArray(10))).all<Effect.Play>().size)
+    }
+
+    @Test
+    fun `the interrupt button does nothing while no answer plays`() {
+        connect()
+        assertTrue(machine.handle(Input.Interrupt).isEmpty())
+        assertEquals(CallState.LISTENING, machine.status().state)
+    }
+
+    @Test
+    fun `the interrupt button twice interrupts once`() {
+        speaking()
+        assertEquals(2, machine.handle(Input.Interrupt).size)
+        assertTrue(machine.handle(Input.Interrupt).isEmpty())
+    }
+
+    @Test
     fun `a cancelled turn flushes playback`() {
         speaking()
         val fx = server(ServerEvent.TurnCancelled(turn(1)))

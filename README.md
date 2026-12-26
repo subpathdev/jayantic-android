@@ -7,7 +7,8 @@ phone talks to the home services directly over HTTPS. **It works on the home Wi-
 [Network](#network)).
 
 A second mode, **Call**, keeps one WebSocket open to the Jayantic call service and talks in both
-directions without a button per question (see [Call mode](#call-mode)).
+directions without a button per question (see [Call mode](#call-mode)); it can also be started
+from the **Android Auto** screen (see [Call in the car](#call-in-the-car)).
 
 Later versions add tools, history, WireGuard and the **phone bridge** (a foreground service that
 dials out and lets the server start apps such as Spotify). Both live in this one app, so they
@@ -86,6 +87,29 @@ security config), for a development service on the home network. The call uses t
 as the voice turn (`jayantic.apiKey`, sent as the bearer token) until the ADR-0030 login exists.
 Permissions: the microphone (required), notifications, Bluetooth (to see a headset) and, on
 Android 17, the local network.
+
+### Call in the car
+
+On the Android Auto screen the **Call** action next to **Ask** opens the call screen: the call's
+state, what you said and the answer (cut to a few lines), a big **Start call** / **Hang up** action
+and **Interrupt**, which stops the answer that is being spoken without a word (the service goes
+back to listening, protocol section 5.1). The car screen is only a view and a remote control:
+
+| Topic | Behaviour |
+| :--- | :--- |
+| Where it runs | The same call as on the phone: the app's `CallRunner`, the WebSocket transport and the microphone foreground service `CallService` (notification with **Hang up**). Leaving the car screen or going back does not end the call. |
+| Microphone | The car's microphone through `CarAudioRecord` (16 kHz mono, car API level 5), not the phone's. The head unit's signal path is the echo reference, so the call reports echo cancellation as on and stays **full duplex with barge-in by voice** (checked in a car with the answer playing from the car speakers). |
+| Speaker | `AudioTrack` as assistant speech (`USAGE_ASSISTANT`), which Android Auto plays through the car's speakers and ducks media for. |
+| Audio mode | Untouched: no `MODE_IN_COMMUNICATION`, no communication device (they would pull the sound onto the phone's speaker or a headset). The route is `car`. |
+| Half duplex | The rule is unchanged: without echo cancellation and without a headset the call ignores the microphone while the assistant speaks. In the car this applies only if the microphone stream reports no echo cancellation (`CarCallMicrophone`). |
+| Focus | Audio focus as the assistant. A navigation prompt (another app taking the focus for a moment) pauses the call and it goes on afterwards; a phone call ends it. |
+| Car session ends | A call started from the car hangs up when the car session ends (the phone left the car): it has no microphone or speakers any more. A call started on the phone goes on. |
+| Host overlay | While the app records through `CarAudioRecord`, Android Auto shows its own voice overlay over the screen. **A touch on the screen is taken by the overlay** and makes the host stop the recording; the call then reopens the recording (logged as `the host stopped the recording, reopening`) and goes on, but the touch does not reach **Hang up** or **Interrupt**. Barge-in by voice and **Hang up** in the phone's notification work; the buttons are for when the overlay is not shown. |
+| "Ask" | Disabled while a call runs: the voice turn and the call would share the car microphone. |
+| Network | The call service address is the same as on the phone (`jayantic.callUrl` or the call settings). Over mobile data in the car the phone needs the VPN to the home network. |
+
+If the car cannot start the foreground service (Android refuses it from the background), a toast
+says to start the call on the phone.
 
 ## Network
 
@@ -261,6 +285,31 @@ They talk over adb port 5277.
    (emulator). The DHU uses the computer's microphone as the car microphone.
 6. Read the result on the car screen or with `adb logcat -s JayanticVoice`.
 
+**Testing a call in the DHU**
+
+1. Install a debug build whose `jayantic.callUrl` is reachable from the phone. With a phone on
+   USB and a development call service on the computer, use a tunnel instead of the network:
+
+   ```bash
+   # local.properties: jayantic.callUrl=ws://127.0.0.1:18080/v1/call (debug builds accept ws://)
+   adb reverse tcp:18080 tcp:18080
+   # on the computer, in the jayantic-call repository (listening on loopback only):
+   CALL_BACKEND_URL=https://<backend> CALL_BACKEND_KEY_FILE=<key file> CALL_DEV_KEY_FILE=<key file> \
+   CALL_ADDR=127.0.0.1:18080 CALL_ADMIN_ADDR=127.0.0.1:19090 ./bin/call
+   ```
+
+2. Start the DHU as above and open **Jayantic → Call → Start call**. Allow the microphone on the
+   phone if it asks. The phone's notification "Jayantic call" appears (the call runs there).
+3. Speak into the computer's microphone; the DHU plays the answer through the computer's speakers.
+   Speak while the answer plays to barge in, or press **Interrupt**. **Hang up** ends the call.
+   Without a microphone the DHU can play a file as the car microphone: `mic play question.wav`
+   (16 kHz mono WAV) on the DHU's console (its standard input).
+4. `adb logcat -s JayanticCall` shows `route=CAR`, `car microphone: opened through CarAudioRecord`,
+   the state changes, the time to first audio and `barge-in: playback stopped in … ms`.
+
+The DHU's microphone and speakers are not a car: with the computer's speakers next to its
+microphone you may hear echo the head unit would remove. Judge barge-in in a real car.
+
 To stop: close the DHU window, then in Android Auto choose **⋮ → Stop head unit server**.
 
 If the DHU exits with `Failed to read from transport - disconnect`, nothing answers on port 5277
@@ -294,10 +343,13 @@ app/src/main/java/de/subpath/jayantic/
   device/    adapters on the phone: phone and car microphone, AudioTrack playback with focus
              handling, the phone's own text-to-speech for notices, keyguard lock state; for calls
              the echo-cancelled microphone, the speaker with played-time ledger, the audio
-             environment (mode, focus, route, phone calls, network) and the saved call address
+             environment (mode, focus, route, phone calls, network) and the saved call address;
+             for the car the call microphone (CarAudioRecord) and the car routing
   phone/     phone transport: MainActivity (Compose), the microphone foreground service of a
              voice turn, and for calls the call screen and the call foreground service
-  car/       Android Auto transport: CarAppService, session and the voice screen
+  car/       Android Auto transport: CarAppService, session, the voice screen and the call
+             screen; CarCall starts and ends calls from the car (permissions, the car's audio, the
+             phone's foreground service), CarCallView is the plain data the call screen shows
   JayanticApp.kt  wires the parts once per process (gateway config from BuildConfig)
 app/src/test/
   voice/     the use case and the runner against fakes in virtual time; table tests for the rules
@@ -306,7 +358,8 @@ app/src/test/
   device/    the plain rules behind playback focus, stall detection and notice language; the
              playback ledger and the route policy of calls
   call/      the machine (table tests: barge-in, reconnect, renewal, endings), the detector and the
-             session against fakes in virtual time
+             session against fakes in virtual time, the runner's choice of audio, the interrupt button
+  car/       what the call screen shows (CarCallView)
 ```
 
 The domain knows nothing about Android or HTTP; adapters implement its ports, and the phone and
@@ -324,7 +377,10 @@ car transports only use the domain's interfaces.
 - One turn, no history, no tools. Calls keep a short history on the service but have no tools.
 - **Calls:** the phone's echo cancellation is device dependent (the screen shows whether it is
   on); with the phone's loudspeaker a headset is more reliable. A call needs the call service
-  reachable (home Wi-Fi until it has a public address). Android Auto has no call mode.
+  reachable (home Wi-Fi until it has a public address, or the VPN in the car). In the car the call
+  trusts the head unit's echo cancellation (checked in one car); another head unit may echo, and
+  then barge-in by voice misfires until `CarCallMicrophone` reports no echo cancellation. The car
+  screen shows only the last words, cut to a few lines; the call itself needs no screen.
 
 ## About Jayantic
 

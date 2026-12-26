@@ -38,6 +38,10 @@
     <string name="route_earpiece">Hörmuschel</string>
     <string name="route_speakerphone">Lautsprecher</string>
     <string name="route_default">Standardausgabe</string>
+    <string name="route_car">Auto</string>
+    <string name="call_interrupt">Unterbrechen</string>
+    <string name="car_call_not_started">Der Anruf konnte nicht vom Auto aus gestartet werden. Starte ihn am Handy.</string>
+    <string name="car_call_needs_permission">Erlaube das Mikrofon auf dem Handy.</string>
     <string name="call_first_audio">Letzte Antwort: erster Ton %1$d ms nach deinem letzten Wort</string>
     <string name="notice_session_restarted">Der Dienst hat das Gespräch verloren und neu begonnen; er weiß nicht mehr, was du vorher gesagt hast.</string>
     <string name="notice_answer_failed">Die letzte Antwort ist fehlgeschlagen. Frag bitte noch einmal.</string>

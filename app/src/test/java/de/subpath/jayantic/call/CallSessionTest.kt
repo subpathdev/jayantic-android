@@ -212,6 +212,23 @@ class CallSessionTest {
     }
 
     @Test
+    fun `the interrupt button stops the speaker and sends interrupt with the played time, no speech start`() = runTest {
+        val r = rig()
+        val c = listening(r)
+        c.emit(ServerEvent.Transcript(turn(1), "Frage"))
+        c.emit(ServerEvent.State(ServiceState.SPEAKING))
+        c.emit(ServerEvent.Audio(turn(1), 0, ShortArray(441)))
+        advanceTimeBy(100)
+        r.call.interrupt()
+        runCurrent()
+        val interrupt = c.sent.filterIsInstance<ClientMessage.Interrupt>().single()
+        assertEquals(turn(1), interrupt.turn)
+        assertEquals(Duration.ofMillis(900), interrupt.played)
+        assertTrue(c.sent.none { it is ClientMessage.SpeechStart })
+        assertEquals(CallState.LISTENING, r.call.status.value.state)
+    }
+
+    @Test
     fun `a dropped connection is resumed with the session id`() = runTest {
         val r = rig()
         val first = listening(r)

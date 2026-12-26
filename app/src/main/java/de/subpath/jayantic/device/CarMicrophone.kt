@@ -62,11 +62,7 @@ private class CarMicrophone(private val carContext: CarContext) : Microphone {
             if (bytes.size != buffer.size * 2) bytes = ByteArray(buffer.size * 2)
             val n = record.read(bytes, 0, bytes.size)
             if (n < 0) return n
-            // 16-bit little-endian PCM.
-            for (i in 0 until n / 2) {
-                buffer[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort()
-            }
-            return n / 2
+            return pcm16le(bytes, n, buffer)
         }
 
         override fun close() {

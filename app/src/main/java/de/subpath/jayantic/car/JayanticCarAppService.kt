@@ -6,6 +6,8 @@ import androidx.car.app.CarAppService
 import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import de.subpath.jayantic.R
 
 /** Entry point for Android Auto. */
@@ -27,5 +29,13 @@ class JayanticCarAppService : CarAppService() {
 }
 
 private class VoiceCarSession : Session() {
-    override fun onCreateScreen(intent: Intent): Screen = VoiceScreen(carContext)
+    private val call by lazy { CarCall(carContext) }
+
+    init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = call.release()
+        })
+    }
+
+    override fun onCreateScreen(intent: Intent): Screen = VoiceScreen(carContext, call)
 }
