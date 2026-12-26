@@ -8,6 +8,9 @@ class AccessToken private constructor(private val secret: String) {
     /** The `Authorization` header value. */
     internal fun header(): String = "Bearer $secret"
 
+    /** The token itself, for the call service's own message format. */
+    internal fun reveal(): String = secret
+
     override fun toString(): String = "AccessToken(redacted)"
 
     override fun equals(other: Any?): Boolean = other is AccessToken && other.secret == secret
