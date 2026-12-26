@@ -27,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
+import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.label
 import de.subpath.jayantic.voice.TurnResult
@@ -71,7 +72,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        val REQUIRED = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        val REQUIRED = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS) +
+            LocalNetwork.required()
     }
 }
 

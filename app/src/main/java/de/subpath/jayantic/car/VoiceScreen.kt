@@ -18,6 +18,7 @@ import de.subpath.jayantic.LOG_TAG
 import de.subpath.jayantic.R
 import de.subpath.jayantic.label
 import de.subpath.jayantic.device.newCarMicrophone
+import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.voice.Trigger
 import kotlinx.coroutines.flow.drop
@@ -72,9 +73,11 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
 
     private fun start() {
         val requestedAt = Instant.now()
-        if (carContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        val missing = (listOf(Manifest.permission.RECORD_AUDIO) + LocalNetwork.required())
+            .filter { carContext.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
             // The permission dialog can only be shown on the phone; ask there.
-            carContext.requestPermissions(listOf(Manifest.permission.RECORD_AUDIO)) { granted, _ ->
+            carContext.requestPermissions(missing) { granted, _ ->
                 if (Manifest.permission.RECORD_AUDIO in granted) ask(requestedAt)
             }
             return
