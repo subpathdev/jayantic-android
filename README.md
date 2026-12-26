@@ -28,7 +28,7 @@ One turn:
    idle; Wake-on-LAN takes about 45 s). The screens show "waking up" and, once the user has
    stopped speaking, the phone's own voice says so. The turn waits up to 90 s.
 3. **Speech-to-text**: `POST /v1/audio/transcriptions` (speaches, Whisper large-v3-turbo, `de`).
-4. **Answer**: `POST /v1/chat/completions` with `qwen3:14b`, streamed, thinking off.
+4. **Answer**: `POST /v1/chat/completions` with `gemma4:12b-it-q4_K_M`, streamed, thinking off.
 5. **Text-to-speech** per sentence as it arrives: `POST /v1/audio/speech` (voice-router picks
    the German or English Piper voice), so the first sentence plays while the model still writes.
 6. **Play** with `AudioTrack` as assistant speech (`USAGE_ASSISTANT`): with Android Auto it
