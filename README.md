@@ -67,7 +67,7 @@ foreground service of type `microphone`, with a **Hang up** action in the notifi
 | Audio | `AudioRecord` with `VOICE_COMMUNICATION`, the platform `AcousticEchoCanceler` and `NoiseSuppressor` where the device has them (`adb logcat -s JayanticCall` says whether each is on); `AudioTrack` as voice communication; audio mode `MODE_IN_COMMUNICATION`; audio focus. |
 | Route | A Bluetooth headset first, then a wired or USB headset, else the loudspeaker. Plugging in or out switches while the call runs. Without a headset **and** without echo cancellation the call is half duplex (the microphone is ignored while the assistant speaks) because it would hear itself; the screen shows the route and whether echo cancellation is on. |
 | Reconnect | A dropped connection is resumed with the session id: at once, then 0.5, 1, 2 and every 4 s; at once again when Android reports a new network; gives up after 60 s. An answer cut off by the drop is not replayed. An unknown session starts a new call and the screen says that the service forgot what was said. |
-| Token | Asked per connection and per renewal from the `TokenSource` (the static key for now). On `token.expiring` the app sends a fresh `token`; a refused renewal is retried three times. |
+| Token | Asked per connection and per renewal from the `TokenSource` (the Pocket ID login, see [Login](#login-pocket-id)). On `token.expiring` the app sends a fresh `token`; a refused renewal is retried three times. |
 | Phone and focus | A ringing phone or another app taking the audio for a moment **pauses** the call (playback stops, the microphone is ignored, the screen says so) and it goes on when the audio is back. A phone call that is answered, or another app taking the audio for good, **ends** the call. |
 | Endings | The screen says why a call ended: hung up, 30 minutes reached, two minutes of silence, replaced by another call, refused key, service busy, connection lost for a minute, microphone or speaker failed, phone call, focus lost. |
 
@@ -83,8 +83,7 @@ jayantic.callUrl=wss://mcp.subpath.de/voice/v1/call
 ```
 
 Release builds only accept `wss://`. **Debug builds also accept `ws://`** (a debug-only network
-security config), for a development service on the home network. The call uses the same static key
-as the voice turn (`jayantic.apiKey`, sent as the bearer token) until the ADR-0030 login exists.
+security config), for a development service on the home network. The call sends the Pocket ID access token as the bearer token.
 Permissions: the microphone (required), notifications, Bluetooth (to see a headset) and, on
 Android 17, the local network.
 
@@ -120,12 +119,13 @@ from outside (WireGuard, or the Voice API from ADR-0030).
 
 ## Configuration
 
-The home gateway's address and API key are not in the repo. Put them into `local.properties`
+The home gateway's address (and, for development only, its API key) are not in the repo. Put them into `local.properties`
 in the repository root (git-ignored); the build copies them into `BuildConfig`:
 
 ```properties
 jayantic.gatewayUrl=https://<gateway host>/
-jayantic.apiKey=<the phone's gateway API key>
+jayantic.apiKey=<the phone's gateway API key>        # development only, see "Development key"
+jayantic.devStaticKey=true                          # debug builds only: use the key while signed out
 jayantic.callUrl=wss://<call service host>/voice/v1/call   # optional, for call mode
 ```
 
@@ -140,11 +140,47 @@ Without both values the app still builds (CI does) and every turn ends as
 `BACKEND_UNAVAILABLE, error: not configured`. Never commit `local.properties` or the key. A debug
 APK built this way carries the key in its `BuildConfig`; don't hand it out.
 
-**The static key is a bootstrap.** Every request takes its `Authorization` header from a
-`TokenSource` (`remote/`); the only implementation reads the key above. ADR-0030 replaces it
-with a Pocket ID login (PKCE through AppAuth, refresh token in the Keystore, 10-minute access
-token) against the Voice API at `https://mcp.subpath.de/voice`. That login will be another
-`TokenSource`; the rest of the app doesn't change.
+## Login (Pocket ID)
+
+Both modes use **your own login**, not a shared key (ADR-0030). Tap **Sign in with Pocket ID** on
+the main screen, confirm your passkey in the browser, and you are back in the app, which now says
+"Signed in as <name>". **Ask** and **Call** are disabled with a hint while nobody is signed in.
+
+| Topic | Behaviour |
+| :--- | :--- |
+| Flow | OIDC authorization code with PKCE (S256) through [AppAuth](https://github.com/openid/AppAuth-Android) 0.11.1, in the system browser (Custom Tab). Discovery document `https://id.subpath.de/.well-known/openid-configuration`; public client `d5ab0049-649b-4d1c-ae52-16fd473c0ed7` (not a secret); redirect `de.subpath.jayantic:/oauth2redirect`; scopes `openid profile offline_access`; `resource=https://mcp.subpath.de/voice` on the authorization and token requests, so the access token's `aud` is the Voice API (the app checks it and refuses a token for another audience). |
+| Redirect | Pocket ID accepts the redirect exactly as registered (`...:/oauth2redirect`) and answers on its normalised form `de.subpath.jayantic://oauth2redirect/`. The manifest claims the whole scheme, so both reach AppAuth. |
+| Tokens | The access token lives 10 minutes, **in memory only**. It is refreshed when less than a minute is left, once for all callers at the same time (voice turn, call, renewal during a call). Refresh works with the phone locked. The refresh token (30 days) is the only long-lived secret. |
+| Storage | AES-256-GCM, key in the Android Keystore (hardware-backed where available; **no** screen-lock or biometric binding, so a start from the car works after the first unlock), ciphertext in a file in private storage that is excluded from backup and device transfer. Chosen over the deprecated `androidx.security:security-crypto`. If the key or file is lost the app is simply signed out. |
+| Ends | `invalid_grant` (expired, revoked, removed from the group) goes back to signed out with "Your login ended"; a network error keeps the login and tries again on the next request. **Sign out** forgets the token on the phone (it is not revoked at Pocket ID; remove the app in Pocket ID's Settings → Apps for that). |
+| Logs | `adb logcat -s JayanticAuth` shows events, the access token's audience and expiry and the names of the ID token's claims, never a token. Tokens print as `...(redacted)`. |
+
+The Keystore key itself can only be tested on a device; the encryption, the file format and the
+failure cases run as unit tests with a software key.
+
+### Development key (not for release)
+
+The static gateway key is still available for working without a login, **only** in a debug build
+with an explicit switch in `local.properties`:
+
+```properties
+jayantic.devStaticKey=true
+```
+
+It is used only while **nobody is signed in** (a signed-in person always gets the user token,
+also when a refresh fails). Release builds always get an empty key and `false` from
+`app/build.gradle.kts`, and the code checks `BuildConfig.DEBUG` as well, so `jayantic.apiKey` in
+`local.properties` cannot end up in or be used by a release build.
+
+**The voice turn still needs a gateway that accepts the user token.** Until the Voice API route
+exists on the gateway, Ask with a Pocket ID token is refused (HTTP 401); the call service takes it.
+To test Ask today, sign out and use the development key.
+
+Debug builds can force a token request (and so a refresh of an old token):
+
+```bash
+adb shell am broadcast -a de.subpath.jayantic.DEBUG_REFRESH
+```
 
 ## Requirements
 
@@ -325,6 +361,10 @@ the hosts in `app/src/main/res/values/hosts_allowlist.xml`.
 
 ```
 app/src/main/java/de/subpath/jayantic/
+  auth/      domain of the login: Auth (sign-in, sign-out, a valid access token with a one-minute
+             refresh margin and single-flight refresh), SessionState, typed values (Issuer, ClientId,
+             Resource, RedirectUri, Scopes, tokens that print redacted) and the ports (OidcClient,
+             LoginStore, AuthClock, AuthLog)
   call/      domain of the call mode: CallMachine (the rules: states, barge-in, reconnect with
              backoff, token renewal, endings, pause on phone or focus loss; no I/O), SpeechDetector
              (energy endpointer with debounce), CallSession (executes the machine's effects against
@@ -337,16 +377,19 @@ app/src/main/java/de/subpath/jayantic/
              Announcer, LockState, Clock, TurnLog), TurnRunner (turns on an app-wide scope)
   remote/    adapters for the home gateway over HTTPS (OkHttp): backend wake check, speech-to-text,
              streamed chat, text-to-speech, the WAV format, the gateway config (typed model,
-             voice and reasoning effort) and the TokenSource (static key for now); for calls the
+             voice and reasoning effort) and the TokenSources (the login's token, the development key); the AppAuth client for Pocket
+             ID; for calls the
              WebSocket transport, its wire types (the only place that knows the JSON and the
              binary frame layout) and the call config
   device/    adapters on the phone: phone and car microphone, AudioTrack playback with focus
              handling, the phone's own text-to-speech for notices, keyguard lock state; for calls
              the echo-cancelled microphone, the speaker with played-time ledger, the audio
              environment (mode, focus, route, phone calls, network) and the saved call address;
-             for the car the call microphone (CarAudioRecord) and the car routing
+             for the car the call microphone (CarAudioRecord) and the car routing; the
+             Keystore-sealed login store
   phone/     phone transport: MainActivity (Compose), the microphone foreground service of a
-             voice turn, and for calls the call screen and the call foreground service
+             voice turn, SignInActivity (runs the browser login), and for calls the call screen and
+             the call foreground service
   car/       Android Auto transport: CarAppService, session, the voice screen and the call
              screen; CarCall starts and ends calls from the car (permissions, the car's audio, the
              phone's foreground service), CarCallView is the plain data the call screen shows
@@ -356,7 +399,8 @@ app/src/test/
   remote/    the gateway adapters against a local HTTPS MockWebServer; WAV and config tests; the call
              transport against a MockWebServer WebSocket, the wire format and the call config
   device/    the plain rules behind playback focus, stall detection and notice language; the
-             playback ledger and the route policy of calls
+             playback ledger and the route policy of calls; the sealed login file with a software key
+  auth/      the login against fakes (expiry margin, single flight, invalid_grant, sign-out) and values
   call/      the machine (table tests: barge-in, reconnect, renewal, endings), the detector and the
              session against fakes in virtual time, the runner's choice of audio, the interrupt button
   car/       what the call screen shows (CarCallView)

@@ -69,4 +69,14 @@
     <string name="call_url_default">Standard verwenden</string>
     <string name="call_url_invalid">Keine gültige Adresse: %1$s</string>
     <string name="call_url_saved">Gespeichert. Gilt ab dem nächsten Anruf.</string>
+    <string name="sign_in">Mit Pocket ID anmelden</string>
+    <string name="sign_out">Abmelden</string>
+    <string name="signed_in_as">Angemeldet als %1$s</string>
+    <string name="signed_in">Angemeldet</string>
+    <string name="signing_in">Anmeldung läuft…</string>
+    <string name="sign_in_needed">Zum Fragen oder Anrufen bitte anmelden.</string>
+    <string name="sign_in_expired">Die Anmeldung ist abgelaufen. Bitte neu anmelden, um zu fragen oder anzurufen.</string>
+    <string name="sign_in_refresh_failed">Die Anmeldung konnte nicht erneuert werden (kein Netz?). Es wird erneut versucht; oder neu anmelden.</string>
+    <string name="sign_in_failed">Anmeldung fehlgeschlagen. Bitte noch einmal versuchen.</string>
+    <string name="sign_in_dev_key">Entwicklungsschlüssel aktiv: Fragen und Anrufen gehen auch ohne Anmeldung.</string>
 </resources>

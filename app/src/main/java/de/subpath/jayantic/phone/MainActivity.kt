@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,6 +30,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
+import de.subpath.jayantic.auth.SessionState
+import de.subpath.jayantic.auth.SignInResult
+import android.widget.Toast
+import kotlinx.coroutines.launch
 import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.label
@@ -56,7 +62,24 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 val results by log.results.collectAsState()
                 val status by turn.status.collectAsState()
-                VoiceScreen(status.label(this), results, onStart = ::startSession, onCall = { CallActivity.open(this) })
+                val session by parts.auth.state.collectAsState()
+                val ready by parts.ready.collectAsState()
+                VoiceScreen(
+                    status.label(this), results, session, ready,
+                    onStart = ::startSession,
+                    onCall = { CallActivity.open(this) },
+                    onSignIn = ::signIn,
+                    onSignOut = { parts.scope.launch { parts.auth.signOut() } },
+                )
+            }
+        }
+    }
+
+    /** Runs on the application's scope: the browser round trip must outlive this screen. */
+    private fun signIn() {
+        parts.scope.launch {
+            if (parts.auth.signIn() == SignInResult.FAILED) {
+                Toast.makeText(applicationContext, R.string.sign_in_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -79,27 +102,37 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VoiceScreen(status: String?, results: List<TurnResult>, onStart: () -> Unit, onCall: () -> Unit) {
+private fun VoiceScreen(
+    status: String?,
+    results: List<TurnResult>,
+    session: SessionState,
+    ready: Boolean,
+    onStart: () -> Unit,
+    onCall: () -> Unit,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+            SignInBar(session, ready, onSignIn, onSignOut)
             Row(
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 MicButton(
                     onClick = onStart,
-                    enabled = status == null,
+                    enabled = ready && status == null,
                     label = status ?: stringResource(R.string.ask),
                     icon = R.drawable.ic_mic,
                     description = stringResource(R.string.ask),
                 )
                 MicButton(
                     onClick = onCall,
-                    enabled = true,
+                    enabled = ready,
                     label = stringResource(R.string.call),
                     icon = R.drawable.ic_call,
                     description = stringResource(R.string.call),
@@ -110,6 +143,37 @@ private fun VoiceScreen(status: String?, results: List<TurnResult>, onStart: () 
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(results) { TurnCard(it) }
+            }
+        }
+    }
+}
+
+/** Who is signed in, a hint when Ask and Call are off, and the sign-in and sign-out buttons. */
+@Composable
+private fun SignInBar(session: SessionState, ready: Boolean, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (session) {
+            is SessionState.SignedIn -> {
+                Text(
+                    session.person?.let { stringResource(R.string.signed_in_as, it.name) } ?: stringResource(R.string.signed_in),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
+            }
+            SessionState.SigningIn -> Text(stringResource(R.string.signing_in))
+            SessionState.RefreshFailed -> {
+                Text(stringResource(R.string.sign_in_refresh_failed))
+                Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
+            }
+            is SessionState.SignedOut -> {
+                Text(
+                    when {
+                        ready -> stringResource(R.string.sign_in_dev_key)
+                        session.expired -> stringResource(R.string.sign_in_expired)
+                        else -> stringResource(R.string.sign_in_needed)
+                    },
+                )
+                Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
             }
         }
     }

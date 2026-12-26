@@ -31,6 +31,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Runs the browser login (AppAuth) and closes; the browser returns through AppAuth's
+             RedirectUriReceiverActivity (scheme de.subpath.jayantic, from the build's placeholder). -->
+        <activity
+            android:name=".phone.SignInActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".phone.CallActivity"
             android:exported="false" />

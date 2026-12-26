@@ -12,6 +12,8 @@ val local = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
+fun localBoolean(name: String): String = local.getProperty(name, "").trim().equals("true", ignoreCase = true).toString()
+
 fun localString(name: String): String {
     val value = local.getProperty(name, "").trim()
     require(value.none { it == '"' || it == '\\' }) { "$name must not contain quotes or backslashes" }
@@ -36,11 +38,19 @@ android {
         buildConfigField("String", "GATEWAY_URL", localString("jayantic.gatewayUrl"))
         buildConfigField("String", "GATEWAY_API_KEY", localString("jayantic.apiKey"))
         buildConfigField("String", "CALL_URL", localString("jayantic.callUrl"))
+        // Development fallback: use the static key while nobody is signed in. Debug builds only.
+        buildConfigField("boolean", "DEV_STATIC_KEY", localBoolean("jayantic.devStaticKey"))
+
+        // AppAuth's RedirectUriReceiverActivity claims this scheme (de.subpath.jayantic:/oauth2redirect).
+        manifestPlaceholders["appAuthRedirectScheme"] = "de.subpath.jayantic"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // A release build never carries the static key or the switch that uses it.
+            buildConfigField("String", "GATEWAY_API_KEY", "\"\"")
+            buildConfigField("boolean", "DEV_STATIC_KEY", "false")
         }
     }
 
@@ -71,6 +81,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.appauth)
+    implementation(libs.androidx.browser)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
