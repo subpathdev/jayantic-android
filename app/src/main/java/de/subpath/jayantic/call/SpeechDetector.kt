@@ -77,8 +77,7 @@ private class EnergyDetector(private val s: DetectorSettings) : SpeechDetector {
     private var floor = -70.0
     private var barge = false
     private val ring = ArrayDeque<ShortArray>()
-    private var pending = mutableListOf<ShortArray>()
-    private var run = 0
+    private val voicedFlags = ArrayDeque<Boolean>()
     private var voiced = 0
     private var quiet = 0
     private var frames = 0
@@ -91,8 +90,7 @@ private class EnergyDetector(private val s: DetectorSettings) : SpeechDetector {
 
     override fun reset() {
         ring.clear()
-        pending = mutableListOf()
-        run = 0
+        voicedFlags.clear()
         voiced = 0
         quiet = 0
         frames = 0
@@ -108,25 +106,30 @@ private class EnergyDetector(private val s: DetectorSettings) : SpeechDetector {
         return if (inSpeech) speaking(isVoiced) else idle(frame, isVoiced)
     }
 
+    /**
+     * Speech starts when [DetectorSettings.onset] worth of frames were voiced within a slightly
+     * longer window, so short gaps don't reset the count: the platform echo canceller chops the
+     * user's voice while the assistant speaks, and a strict run of voiced frames then never
+     * completes (the answer went on although the user was talking).
+     */
     private fun idle(frame: ShortArray, isVoiced: Boolean): Detection {
-        if (!isVoiced) {
-            run = 0
-            pending = mutableListOf()
-            ring.addLast(frame)
-            while (ring.size > s.frames(s.preRoll)) ring.removeFirst()
-            return Detection.Silence
+        val need = s.frames(if (barge) s.bargeOnset else s.onset)
+        val window = need + max(1, need / 4)
+        ring.addLast(frame)
+        voicedFlags.addLast(isVoiced)
+        while (ring.size > s.frames(s.preRoll) + window) {
+            ring.removeFirst()
+            voicedFlags.removeFirst()
         }
-        run++
-        pending.add(frame)
-        if (run < s.frames(if (barge) s.bargeOnset else s.onset)) return Detection.Silence
+        val recent = voicedFlags.takeLast(window).count { it }
+        if (!isVoiced || recent < need) return Detection.Silence
         inSpeech = true
-        voiced = run
+        voiced = recent
         quiet = 0
-        frames = run
-        val out = ring.toList() + pending
+        frames = recent
+        val out = ring.toList()
         ring.clear()
-        pending = mutableListOf()
-        run = 0
+        voicedFlags.clear()
         return Detection.Started(out)
     }
 

@@ -23,8 +23,8 @@ class SpeechDetectorTest {
         val results = d.feedAll(Frames.loud(5))
         assertTrue(results.take(4).all { it == Detection.Silence })
         val started = results[4] as Detection.Started
-        // 300 ms of pre-roll (15 frames) plus the 5 voiced frames
-        assertEquals(20, started.frames.size)
+        // 300 ms of pre-roll (15 frames) plus the 6 frame onset window
+        assertEquals(21, started.frames.size)
         assertTrue(d.inSpeech)
     }
 
@@ -36,6 +36,16 @@ class SpeechDetectorTest {
         val results = d.feedAll(Frames.loud(12))
         assertTrue(results.take(11).all { it == Detection.Silence })
         assertTrue(results[11] is Detection.Started)
+    }
+
+    @Test
+    fun `speech chopped by the echo canceller still counts as barge-in`() {
+        val d = newSpeechDetector()
+        d.feedAll(Frames.quiet(10))
+        d.bargeIn(true)
+        // 4 voiced, 1 quiet, repeated: never 12 in a row, but 12 voiced within 15 frames
+        val chopped = List(4) { Frames.loud(4) + Frames.quiet(1) }.flatten()
+        assertTrue(d.feedAll(chopped).any { it is Detection.Started })
     }
 
     @Test

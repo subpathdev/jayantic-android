@@ -56,7 +56,7 @@ class CallMachineTest {
         mic(Frames.quiet(20))
         val start = mic(Frames.loud(5))
         assertTrue(start.sent().single() is ClientMessage.SpeechStart)
-        assertEquals(20, start.all<Effect.SendAudio>().single().frames.size)
+        assertEquals(21, start.all<Effect.SendAudio>().single().frames.size)
         assertEquals(CallState.HEARING, machine.status().state)
         mic(Frames.loud(20))
         val end = mic(Frames.quiet(25))
