@@ -21,12 +21,14 @@ import de.subpath.jayantic.device.newCarMicrophone
 import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.voice.Trigger
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 
 /** Car screen: an "ask" action, the current turn's status and the latest results. */
-class VoiceScreen(carContext: CarContext) : Screen(carContext) {
+internal class VoiceScreen(carContext: CarContext, private val call: CarCall) : Screen(carContext) {
     private val parts = carContext.parts
 
     init {
@@ -35,6 +37,10 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
         }
         lifecycleScope.launch {
             parts.turn.status.drop(1).collect { invalidate() }
+        }
+        lifecycleScope.launch {
+            // The call and a voice turn would share the car microphone: no "Ask" during a call.
+            call.status.map { it.active }.distinctUntilChanged().drop(1).collect { invalidate() }
         }
     }
 
@@ -59,7 +65,14 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
                 .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build())
                 .setFlags(Action.FLAG_PRIMARY)
                 .setOnClickListener(::start)
-                .setEnabled(status == null)
+                .setEnabled(status == null && !call.status.value.active)
+                .build(),
+        )
+        pane.addAction(
+            Action.Builder()
+                .setTitle(carContext.getString(R.string.call))
+                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_call)).build())
+                .setOnClickListener { screenManager.push(CallScreen(carContext, call)) }
                 .build(),
         )
         val header = Header.Builder()

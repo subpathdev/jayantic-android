@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 import de.subpath.jayantic.call.Call
+import de.subpath.jayantic.call.CallAudio
 import de.subpath.jayantic.call.CallClock
 import de.subpath.jayantic.call.CallLog
 import de.subpath.jayantic.call.CallPorts
@@ -85,15 +86,18 @@ class JayanticApp : Application() {
             log = log,
             turn = turn,
             runner = newTurnRunner(turn, scope),
-            call = newCallRunner({ newCallNow(tokens, callUrls) }, scope),
+            call = newCallRunner({ audio -> newCallNow(tokens, callUrls, audio) }, scope),
             callUrls = callUrls,
         )
     }
 
     private val callHttp by lazy { newCallHttpClient() }
 
-    /** A call to the service at the address chosen now (settings, else local.properties). */
-    private fun newCallNow(tokens: TokenSource?, urls: CallUrlStore): Call {
+    /**
+     * A call to the service at the address chosen now (settings, else local.properties), with the
+     * phone's own audio or, for a call started from the car, [audio].
+     */
+    private fun newCallNow(tokens: TokenSource?, urls: CallUrlStore, audio: CallAudio?): Call {
         val config = try {
             CallConfig.parse(urls.saved() ?: BuildConfig.CALL_URL, allowCleartext = BuildConfig.DEBUG)
         } catch (e: IllegalArgumentException) {
@@ -110,9 +114,9 @@ class JayanticApp : Application() {
             CallPorts(
                 transport = newOkHttpCallTransport(config, callHttp),
                 tokens = newCallTokens(tokens),
-                microphone = newCallMicrophone(log),
-                speaker = newCallSpeaker(),
-                environment = newCallEnvironment(this, log),
+                microphone = audio?.microphone ?: newCallMicrophone(log),
+                speaker = audio?.speaker ?: newCallSpeaker(),
+                environment = audio?.environment ?: newCallEnvironment(this, log),
                 clock = CallClock { Instant.now() },
                 log = log,
             ),
