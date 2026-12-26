@@ -14,19 +14,16 @@ import de.subpath.jayantic.R
 import de.subpath.jayantic.device.newPhoneMicrophone
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.voice.Trigger
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import java.time.Instant
 
 /**
- * Runs one voice session from the phone as a microphone foreground service,
- * so it keeps recording when the screen turns off or the phone locks.
+ * Keeps a voice turn from the phone running as a microphone foreground service, so it keeps
+ * listening and answering when the screen turns off or the phone locks. The turn itself runs
+ * in the app's [de.subpath.jayantic.voice.TurnRunner]; the service lives as long as its turn.
  */
 class VoiceSessionService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var turn: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,16 +37,23 @@ class VoiceSessionService : Service() {
             notification(),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
         )
-        scope.launch {
-            val result = parts.turn.run(Trigger.PHONE_BUTTON, requestedAt, newPhoneMicrophone())
+        val started = parts.runner.start(Trigger.PHONE_BUTTON, requestedAt, newPhoneMicrophone()) { result ->
             Log.i(LOG_TAG, result.summary())
-            stopSelf(startId)
         }
+        if (started != null) {
+            turn = started
+            // Not stopSelf(startId): a later, ignored start would make that id stale.
+            started.invokeOnCompletion { stopSelf() }
+        } else if (turn?.isActive != true) {
+            // A turn from the car screen is running and this service has none of its own.
+            stopSelf()
+        }
+        // Otherwise our own turn is still running: ignore this start, don't cancel it.
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        scope.cancel()
+        turn?.cancel()
         super.onDestroy()
     }
 
@@ -60,7 +64,7 @@ class VoiceSessionService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(getString(R.string.notification_recording))
+            .setContentTitle(getString(R.string.notification_turn))
             .setOngoing(true)
             .build()
     }

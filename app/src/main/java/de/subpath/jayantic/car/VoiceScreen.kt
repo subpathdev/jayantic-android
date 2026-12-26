@@ -16,23 +16,25 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
 import de.subpath.jayantic.LOG_TAG
 import de.subpath.jayantic.R
+import de.subpath.jayantic.label
 import de.subpath.jayantic.device.newCarMicrophone
+import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.voice.Trigger
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 
-/** Car screen: a "start voice test" action and the latest results. */
+/** Car screen: an "ask" action, the current turn's status and the latest results. */
 class VoiceScreen(carContext: CarContext) : Screen(carContext) {
     private val parts = carContext.parts
-    private var running = false
 
     init {
         lifecycleScope.launch {
             parts.log.results.drop(1).collect { invalidate() }
+        }
+        lifecycleScope.launch {
+            parts.turn.status.drop(1).collect { invalidate() }
         }
     }
 
@@ -50,14 +52,14 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
                     .build(),
             )
         }
-        val label = if (running) R.string.recording else R.string.start_voice_test
+        val status = parts.turn.status.value.label(carContext)
         pane.addAction(
             Action.Builder()
-                .setTitle(carContext.getString(label))
+                .setTitle(status ?: carContext.getString(R.string.ask))
                 .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build())
                 .setFlags(Action.FLAG_PRIMARY)
                 .setOnClickListener(::start)
-                .setEnabled(!running)
+                .setEnabled(status == null)
                 .build(),
         )
         val header = Header.Builder()
@@ -71,26 +73,22 @@ class VoiceScreen(carContext: CarContext) : Screen(carContext) {
 
     private fun start() {
         val requestedAt = Instant.now()
-        if (carContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        val missing = (listOf(Manifest.permission.RECORD_AUDIO) + LocalNetwork.required())
+            .filter { carContext.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
             // The permission dialog can only be shown on the phone; ask there.
-            carContext.requestPermissions(listOf(Manifest.permission.RECORD_AUDIO)) { granted, _ ->
-                if (Manifest.permission.RECORD_AUDIO in granted) record(requestedAt)
+            carContext.requestPermissions(missing) { granted, _ ->
+                if (Manifest.permission.RECORD_AUDIO in granted) ask(requestedAt)
             }
             return
         }
-        record(requestedAt)
+        ask(requestedAt)
     }
 
-    private fun record(requestedAt: Instant) {
-        running = true
-        invalidate()
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                parts.turn.run(Trigger.CAR_SCREEN, requestedAt, newCarMicrophone(carContext))
-            }
+    private fun ask(requestedAt: Instant) {
+        // Runs on the app's scope, not the screen's: leaving the screen doesn't cancel the turn.
+        parts.runner.start(Trigger.CAR_SCREEN, requestedAt, newCarMicrophone(carContext)) { result ->
             Log.i(LOG_TAG, result.summary())
-            running = false
-            invalidate()
         }
     }
 

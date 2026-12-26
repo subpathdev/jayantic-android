@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ask">Fragen</string>
+    <string name="no_results">Noch keine Fragen.</string>
+    <string name="channel_voice">Sprachdialoge</string>
+    <string name="notification_turn">Jayantic hört zu</string>
+    <string name="phase_listening">Ich höre…</string>
+    <string name="phase_listening_waking">Ich höre… (Server wacht auf)</string>
+    <string name="phase_waking_up">Server wacht auf…</string>
+    <string name="phase_transcribing">Verstehe…</string>
+    <string name="phase_thinking">Denke nach…</string>
+    <string name="phase_speaking">Spreche…</string>
+    <string name="you_said">Du: %1$s</string>
+    <string name="answer">Jayantic: %1$s</string>
+    <string name="cue_waking_up">Einen Moment, der Server wacht auf.</string>
+</resources>
