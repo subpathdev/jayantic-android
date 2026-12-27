@@ -51,6 +51,19 @@ adb logcat -s JayanticVoice
 
 The phone screen also shows the transcript and the answer; the car screen and the log don't.
 
+## Continue in Claude
+
+Every result card with a transcript has a **Continue in Claude** button. It shares **only the
+text of what you said** (no audio, not Jayantic's answer) with the official Claude app
+(`ACTION_SEND`, `text/plain`, limited to `com.anthropic.claude`), where you continue the chat on
+your Claude plan; no API key and no API costs. **Ask** works as before; the button is a second
+step after it, so a turn still runs through the home model first.
+
+- Outside apps can only start something new in Claude, not add to an existing chat.
+- Anthropic doesn't document this share target (only "Send to widget"); it worked on a
+  Pixel 7 on 2026-12-27.
+- If no activity of the Claude app takes the text, a toast says the app is missing.
+
 ## Call mode
 
 Tap **Call** next to **Ask** on the main screen, then **Start call**. A call is one WebSocket to the
@@ -381,12 +394,14 @@ app/src/main/java/de/subpath/jayantic/
              ID; for calls the
              WebSocket transport, its wire types (the only place that knows the JSON and the
              binary frame layout) and the call config
+  handoff/   domain: hands a transcript to a chat in another app (ChatHandoff; the Claude app
+             through the ShareStarter port)
   device/    adapters on the phone: phone and car microphone, AudioTrack playback with focus
              handling, the phone's own text-to-speech for notices, keyguard lock state; for calls
              the echo-cancelled microphone, the speaker with played-time ledger, the audio
              environment (mode, focus, route, phone calls, network) and the saved call address;
              for the car the call microphone (CarAudioRecord) and the car routing; the
-             Keystore-sealed login store
+             Keystore-sealed login store; the share intent of the handoff
   phone/     phone transport: MainActivity (Compose), the microphone foreground service of a
              voice turn, SignInActivity (runs the browser login), and for calls the call screen and
              the call foreground service
