@@ -117,11 +117,23 @@ back to listening, protocol section 5.1). The car screen is only a view and a re
 | Focus | Audio focus as the assistant. A navigation prompt (another app taking the focus for a moment) pauses the call and it goes on afterwards; a phone call ends it. |
 | Car session ends | A call started from the car hangs up when the car session ends (the phone left the car): it has no microphone or speakers any more. A call started on the phone goes on. |
 | Host overlay | While the app records through `CarAudioRecord`, Android Auto shows its own voice overlay over the screen. **A touch on the screen is taken by the overlay** and makes the host stop the recording; the call then reopens the recording (logged as `the host stopped the recording, reopening`) and goes on, but the touch does not reach **Hang up** or **Interrupt**. Barge-in by voice and **Hang up** in the phone's notification work; the buttons are for when the overlay is not shown. |
-| "Ask" | Disabled while a call runs: the voice turn and the call would share the car microphone. |
+| "Ask" | Disabled while a call runs: they share the microphone (see [Ask and Call side by side](#ask-and-call-side-by-side)). |
 | Network | The call service address is the same as on the phone (`jayantic.callUrl` or the call settings). Over mobile data in the car the phone needs the VPN to the home network. |
 
 If the car cannot start the foreground service (Android refuses it from the background), a toast
 says to start the call on the phone.
+
+## Ask and Call side by side
+
+Both buttons sit next to each other on the phone and on the car screen. They share one
+microphone, so only one of them records at a time:
+
+- while a call runs, **Ask** is disabled and no voice turn starts (**Call** stays enabled to get
+  back to the call);
+- starting a call cancels a running voice turn and opens the microphone only after the turn let
+  go of it.
+
+They use different credentials, see [Login](#login-pocket-id) and [Development key](#development-key-not-for-release).
 
 ## Network
 
@@ -157,7 +169,8 @@ APK built this way carries the key in its `BuildConfig`; don't hand it out.
 
 Both modes use **your own login**, not a shared key (ADR-0030). Tap **Sign in with Pocket ID** on
 the main screen, confirm your passkey in the browser, and you are back in the app, which now says
-"Signed in as <name>". **Ask** and **Call** are disabled with a hint while nobody is signed in.
+"Signed in as <name>". While nobody is signed in, **Ask** and **Call** are disabled with a hint
+(unless the [development key](#development-key-not-for-release) is on).
 
 | Topic | Behaviour |
 | :--- | :--- |
@@ -173,21 +186,21 @@ failure cases run as unit tests with a software key.
 
 ### Development key (not for release)
 
-The static gateway key is still available for working without a login, **only** in a debug build
-with an explicit switch in `local.properties`:
+**Ask needs this key today.** The gateway behind Ask (`jayantic.gatewayUrl`) only accepts API
+keys and answers a Pocket ID token with HTTP 401; only the call service takes the login. Until the
+gateway accepts the token on its model and speech routes, switch the key on, **only** in a debug
+build, in `local.properties`:
 
 ```properties
 jayantic.devStaticKey=true
 ```
 
-It is used only while **nobody is signed in** (a signed-in person always gets the user token,
-also when a refresh fails). Release builds always get an empty key and `false` from
-`app/build.gradle.kts`, and the code checks `BuildConfig.DEBUG` as well, so `jayantic.apiKey` in
-`local.properties` cannot end up in or be used by a release build.
-
-**The voice turn still needs a gateway that accepts the user token.** Until the Voice API route
-exists on the gateway, Ask with a Pocket ID token is refused (HTTP 401); the call service takes it.
-To test Ask today, sign out and use the development key.
+With the switch, **Ask always uses the key**, signed in or not. **Call** uses the login, and the
+key only while nobody is signed in; a failed token refresh never falls back to it. Release builds
+always get an empty key and `false` from `app/build.gradle.kts`, and the code checks
+`BuildConfig.DEBUG` as well, so `jayantic.apiKey` in `local.properties` cannot end up in or be
+used by a release build. Without the switch, Ask sends the login token and works only once the
+gateway accepts it.
 
 Debug builds can force a token request (and so a refresh of an old token):
 

@@ -40,6 +40,37 @@ class TurnRunnerTest {
     }
 
     @Test
+    fun `no turn starts while the microphone is taken`() = runTest {
+        val turn = GatedTurn()
+        var taken = true
+        val runner = newTurnRunner(turn, this, microphoneTaken = { taken })
+
+        assertNull(runner.start(Trigger.PHONE_BUTTON, at, mic) {})
+        runCurrent()
+        assertEquals(0, turn.runs)
+
+        taken = false
+        assertNotNull(runner.start(Trigger.PHONE_BUTTON, at, mic) {})
+        turn.finish.complete(Unit)
+    }
+
+    @Test
+    fun `stop cancels the running turn without a result and allows the next`() = runTest {
+        val turn = GatedTurn()
+        val runner = newTurnRunner(turn, this)
+        val results = mutableListOf<TurnResult>()
+        val first = runner.start(Trigger.PHONE_BUTTON, at, mic) { results += it }!!
+        runCurrent()
+
+        runner.stop()
+
+        assertTrue(first.isCancelled && first.isCompleted)
+        assertTrue(results.isEmpty())
+        assertNotNull(runner.start(Trigger.CAR_SCREEN, at, mic) {})
+        turn.finish.complete(Unit)
+    }
+
+    @Test
     fun `a second start while a turn runs is refused and leaves the first alone`() = runTest {
         val turn = GatedTurn()
         val runner = newTurnRunner(turn, this)

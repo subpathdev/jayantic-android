@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
+import de.subpath.jayantic.Readiness
 import de.subpath.jayantic.auth.SessionState
 import de.subpath.jayantic.auth.SignInResult
 import android.widget.Toast
@@ -64,8 +66,9 @@ class MainActivity : ComponentActivity() {
                 val status by turn.status.collectAsState()
                 val session by parts.auth.state.collectAsState()
                 val ready by parts.ready.collectAsState()
+                val call by parts.call.status.collectAsState()
                 VoiceScreen(
-                    status.label(this), results, session, ready,
+                    status.label(this), results, session, ready, call.active,
                     onStart = ::startSession,
                     onCall = { CallActivity.open(this) },
                     onSignIn = ::signIn,
@@ -106,7 +109,8 @@ private fun VoiceScreen(
     status: String?,
     results: List<TurnResult>,
     session: SessionState,
-    ready: Boolean,
+    ready: Readiness,
+    inCall: Boolean,
     onStart: () -> Unit,
     onCall: () -> Unit,
     onSignIn: () -> Unit,
@@ -118,24 +122,24 @@ private fun VoiceScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            SignInBar(session, ready, onSignIn, onSignOut)
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
+            SignInBar(session, ready.call, onSignIn, onSignOut)
+            // Ask and Call side by side, each half of the width.
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
                 MicButton(
                     onClick = onStart,
-                    enabled = ready && status == null,
+                    enabled = ready.ask && status == null && !inCall,
                     label = status ?: stringResource(R.string.ask),
                     icon = R.drawable.ic_mic,
                     description = stringResource(R.string.ask),
+                    modifier = Modifier.weight(1f),
                 )
                 MicButton(
                     onClick = onCall,
-                    enabled = ready,
+                    enabled = ready.call || inCall,
                     label = stringResource(R.string.call),
                     icon = R.drawable.ic_call,
                     description = stringResource(R.string.call),
+                    modifier = Modifier.weight(1f),
                 )
             }
             if (results.isEmpty()) {
@@ -148,7 +152,7 @@ private fun VoiceScreen(
     }
 }
 
-/** Who is signed in, a hint when Ask and Call are off, and the sign-in and sign-out buttons. */
+/** Who is signed in, a hint when Ask or Call is off, and the sign-in and sign-out buttons. */
 @Composable
 private fun SignInBar(session: SessionState, ready: Boolean, onSignIn: () -> Unit, onSignOut: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
