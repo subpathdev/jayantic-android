@@ -186,6 +186,7 @@ private fun TurnCard(result: TurnResult) {
         result.transcript?.let { Text(stringResource(R.string.you_said, it.text), style = MaterialTheme.typography.bodyMedium) }
         result.answerText?.let { Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyMedium) }
         Text(result.summary(), style = MaterialTheme.typography.bodySmall)
+        result.transcript?.let { ContinueInClaudeButton(it) }
     }
 }
 

@@ -81,4 +81,6 @@
     <string name="sign_in_refresh_failed">The login could not be renewed (no network?). It will be tried again; or sign in again.</string>
     <string name="sign_in_failed">Sign-in failed. Try again.</string>
     <string name="sign_in_dev_key">Development key active: Ask and Call work without signing in.</string>
+    <string name="continue_in_claude">Continue in Claude</string>
+    <string name="claude_app_missing">The Claude app is not installed.</string>
 </resources>
