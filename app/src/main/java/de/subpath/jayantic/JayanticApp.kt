@@ -26,7 +26,6 @@ import de.subpath.jayantic.phone.SignInActivity
 import de.subpath.jayantic.remote.BrowserHandoff
 import de.subpath.jayantic.remote.newAppAuthOidc
 import de.subpath.jayantic.remote.newSessionTokenSource
-import de.subpath.jayantic.remote.newStaticTokenSource
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -43,7 +42,6 @@ import de.subpath.jayantic.remote.newCallTokens
 import de.subpath.jayantic.remote.newOkHttpCallTransport
 import de.subpath.jayantic.device.newKeyguardLockState
 import de.subpath.jayantic.device.newSpeechAnnouncer
-import de.subpath.jayantic.remote.AccessToken
 import de.subpath.jayantic.remote.GatewayConfig
 import de.subpath.jayantic.remote.HomeGateway
 import de.subpath.jayantic.remote.newGatewayHttpClient
@@ -90,11 +88,9 @@ class JayanticApp : Application() {
             showSignIn = { startActivity(Intent(this, SignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
         )
         val auth = newAuth(oidc, newKeystoreLoginStore(this, authLog), clock, authLog)
-        val devKey = devStaticKey()
-        // Two credentials: the call service takes the login, the gateway behind Ask only API keys so
-        // far. With the development key, Ask uses it also while signed in, and Call keeps the login.
-        val callTokens = newSessionTokenSource(auth, devKey)
-        val gateway = gateway(devKey?.let(::newStaticTokenSource) ?: newSessionTokenSource(auth))
+        // Ask and Call both run on the person's own login (ADR-0034).
+        val callTokens = newSessionTokenSource(auth)
+        val gateway = gateway(callTokens)
         val turn = newVoiceTurn(
             VoicePorts(
                 backend = gateway.backend,
@@ -129,7 +125,7 @@ class JayanticApp : Application() {
             auth = auth,
             signInHandoff = oidc,
             scope = scope,
-            ready = auth.state.map { Readiness.of(it, devKey != null) }
+            ready = auth.state.map(Readiness::of)
                 .stateIn(scope, SharingStarted.Eagerly, Readiness.NONE),
         )
         if (BuildConfig.DEBUG) registerDebugRefresh(auth, scope)
@@ -185,20 +181,6 @@ class JayanticApp : Application() {
         )
     }
 
-    /**
-     * The development key: the static key from local.properties, only in a debug build and
-     * only with `jayantic.devStaticKey=true`. Release builds have neither (build.gradle.kts).
-     */
-    private fun devStaticKey(): AccessToken? {
-        if (!BuildConfig.DEBUG || !BuildConfig.DEV_STATIC_KEY || BuildConfig.GATEWAY_API_KEY.isBlank()) return null
-        return try {
-            AccessToken.parse(BuildConfig.GATEWAY_API_KEY.trim())
-        } catch (e: IllegalArgumentException) {
-            Log.e(LOG_TAG, "API key is invalid: ${e.message}")
-            null
-        }
-    }
-
     /** The gateway from local.properties (BuildConfig), or one that says what is missing. */
     private fun gateway(tokens: TokenSource): HomeGateway {
         val config = try {
@@ -226,7 +208,7 @@ class Parts(
     val signInHandoff: BrowserHandoff,
     /** The application's scope, for work that must outlive a screen (sign-in). */
     val scope: CoroutineScope,
-    /** Which of Ask and Call have a credential: the login or the development key. */
+    /** Whether Ask and Call have a credential: the login. */
     val ready: StateFlow<Readiness>,
 )
 

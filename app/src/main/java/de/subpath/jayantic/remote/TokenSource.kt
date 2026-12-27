@@ -36,17 +36,3 @@ interface TokenSource {
     /** Returns a token that is valid now. Throws [de.subpath.jayantic.voice.ServiceException] if there is none. */
     suspend fun token(): AccessToken
 }
-
-/**
- * A source that always returns the same token: the static API key from `local.properties`.
- *
- * Bootstrap only. ADR-0030 replaces the static key with a Pocket ID login (PKCE, refresh token
- * in the Keystore, 10-minute access token); that login is another [TokenSource].
- */
-fun newStaticTokenSource(token: AccessToken): TokenSource = StaticTokenSource(token)
-
-private class StaticTokenSource(private val token: AccessToken) : TokenSource {
-    override suspend fun token(): AccessToken = token
-
-    override fun toString(): String = "StaticTokenSource(redacted)"
-}

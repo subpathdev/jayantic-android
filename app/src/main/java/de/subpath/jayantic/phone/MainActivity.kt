@@ -122,7 +122,7 @@ private fun VoiceScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            SignInBar(session, ready.call, onSignIn, onSignOut)
+            SignInBar(session, onSignIn, onSignOut)
             // Ask and Call side by side, each half of the width.
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
                 MicButton(
@@ -152,9 +152,9 @@ private fun VoiceScreen(
     }
 }
 
-/** Who is signed in, a hint when Ask or Call is off, and the sign-in and sign-out buttons. */
+/** Who is signed in, a hint when Ask and Call are off, and the sign-in and sign-out buttons. */
 @Composable
-private fun SignInBar(session: SessionState, ready: Boolean, onSignIn: () -> Unit, onSignOut: () -> Unit) {
+private fun SignInBar(session: SessionState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (session) {
             is SessionState.SignedIn -> {
@@ -170,13 +170,7 @@ private fun SignInBar(session: SessionState, ready: Boolean, onSignIn: () -> Uni
                 Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
             }
             is SessionState.SignedOut -> {
-                Text(
-                    when {
-                        ready -> stringResource(R.string.sign_in_dev_key)
-                        session.expired -> stringResource(R.string.sign_in_expired)
-                        else -> stringResource(R.string.sign_in_needed)
-                    },
-                )
+                Text(stringResource(if (session.expired) R.string.sign_in_expired else R.string.sign_in_needed))
                 Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
             }
         }

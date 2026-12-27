@@ -78,7 +78,6 @@
     <string name="sign_in_expired">Die Anmeldung ist abgelaufen. Bitte neu anmelden, um zu fragen oder anzurufen.</string>
     <string name="sign_in_refresh_failed">Die Anmeldung konnte nicht erneuert werden (kein Netz?). Es wird erneut versucht; oder neu anmelden.</string>
     <string name="sign_in_failed">Anmeldung fehlgeschlagen. Bitte noch einmal versuchen.</string>
-    <string name="sign_in_dev_key">Entwicklungsschlüssel aktiv: Fragen und Anrufen gehen auch ohne Anmeldung.</string>
     <string name="continue_in_claude">In Claude weiterchatten</string>
     <string name="claude_app_missing">Die Claude-App ist nicht installiert.</string>
 </resources>

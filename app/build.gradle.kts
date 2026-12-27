@@ -6,13 +6,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// The home gateway's address and API key come from local.properties (git-ignored), never
-// from the repo. Without them the app builds and says "not configured" (CI builds that way).
+// The home gateway's and the call service's addresses come from local.properties (git-ignored),
+// never from the repo. Without them the app builds and says "not configured" (CI builds that way).
 val local = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
-
-fun localBoolean(name: String): String = local.getProperty(name, "").trim().equals("true", ignoreCase = true).toString()
 
 fun localString(name: String): String {
     val value = local.getProperty(name, "").trim()
@@ -36,10 +34,7 @@ android {
         versionName = "0.1.0"
 
         buildConfigField("String", "GATEWAY_URL", localString("jayantic.gatewayUrl"))
-        buildConfigField("String", "GATEWAY_API_KEY", localString("jayantic.apiKey"))
         buildConfigField("String", "CALL_URL", localString("jayantic.callUrl"))
-        // Development fallback: use the static key while nobody is signed in. Debug builds only.
-        buildConfigField("boolean", "DEV_STATIC_KEY", localBoolean("jayantic.devStaticKey"))
 
         // AppAuth's RedirectUriReceiverActivity claims this scheme (de.subpath.jayantic:/oauth2redirect).
         manifestPlaceholders["appAuthRedirectScheme"] = "de.subpath.jayantic"
@@ -48,9 +43,6 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // A release build never carries the static key or the switch that uses it.
-            buildConfigField("String", "GATEWAY_API_KEY", "\"\"")
-            buildConfigField("boolean", "DEV_STATIC_KEY", "false")
         }
     }
 

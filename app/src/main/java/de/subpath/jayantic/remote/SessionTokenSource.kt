@@ -2,22 +2,16 @@ package de.subpath.jayantic.remote
 
 import de.subpath.jayantic.auth.Auth
 import de.subpath.jayantic.auth.AuthException
-import de.subpath.jayantic.auth.SessionState
 import de.subpath.jayantic.voice.ServiceException
 
 /**
- * The gateway's token source for a signed-in person: the access token of the Pocket ID login,
- * refreshed by [auth] when it is about to end (ADR-0030).
- *
- * [devKey] is the development fallback: if it is set and **nobody is signed in**, that static
- * key is used instead. A signed-in person always gets the user token, also when the refresh
- * fails: the fallback never hides a broken login. Pass null in release builds.
+ * The token source for a signed-in person: the access token of the Pocket ID login, refreshed by
+ * [auth] when it is about to end (ADR-0030).
  */
-fun newSessionTokenSource(auth: Auth, devKey: AccessToken? = null): TokenSource = SessionTokenSource(auth, devKey)
+fun newSessionTokenSource(auth: Auth): TokenSource = SessionTokenSource(auth)
 
-private class SessionTokenSource(private val auth: Auth, private val devKey: AccessToken?) : TokenSource {
+private class SessionTokenSource(private val auth: Auth) : TokenSource {
     override suspend fun token(): AccessToken {
-        if (devKey != null && auth.state.value is SessionState.SignedOut) return devKey
         return try {
             AccessToken.parse(auth.accessToken().reveal())
         } catch (e: AuthException) {
