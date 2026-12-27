@@ -1,0 +1,15 @@
+# jayantic-android
+
+The Android app of Jayantic, a self-hosted assistant, for the phone and Android Auto. It has two modes:
+
+- **Ask:** one voice turn per button press.
+- **Call:** one open connection that talks in both directions and can be interrupted.
+
+Both use the home services directly over HTTPS; the person signs in with OpenID Connect.
+
+| Page | What it answers |
+| :--- | :--- |
+| [Architecture](architecture.md) | Layers and the two modes |
+| [Build and run](operations.md) | Configuration, login, build, test, logs |
+
+Behaviour in detail, emulator and Android Auto setup and known limits are in the [README](https://github.com/subpathdev/jayantic-android/blob/main/README.md).
