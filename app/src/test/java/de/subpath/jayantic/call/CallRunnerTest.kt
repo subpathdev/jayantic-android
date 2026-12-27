@@ -9,9 +9,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private class RecordingCall : Call {
@@ -92,6 +94,32 @@ class CallRunnerTest {
         r.runner.start {}
         runCurrent()
         assertNull(r.audios.last())
+    }
+
+    @Test
+    fun `a call runs only after the microphone was taken over`() = runTest {
+        val released = CompletableDeferred<Unit>()
+        var ran = false
+        val runner = newCallRunner(
+            {
+                object : Call by RecordingCall() {
+                    override suspend fun run(): EndReason {
+                        ran = true
+                        return EndReason.USER
+                    }
+                }
+            },
+            backgroundScope,
+            takeMicrophone = { released.await() },
+        )
+
+        runner.start {}
+        runCurrent()
+        assertFalse(ran)
+
+        released.complete(Unit)
+        runCurrent()
+        assertTrue(ran)
     }
 
     @Test

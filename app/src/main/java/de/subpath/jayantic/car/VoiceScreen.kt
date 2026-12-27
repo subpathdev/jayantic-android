@@ -39,6 +39,9 @@ internal class VoiceScreen(carContext: CarContext, private val call: CarCall) : 
             parts.turn.status.drop(1).collect { invalidate() }
         }
         lifecycleScope.launch {
+            parts.ready.map { it.ask }.distinctUntilChanged().drop(1).collect { invalidate() }
+        }
+        lifecycleScope.launch {
             // The call and a voice turn would share the car microphone: no "Ask" during a call.
             call.status.map { it.active }.distinctUntilChanged().drop(1).collect { invalidate() }
         }
@@ -65,7 +68,7 @@ internal class VoiceScreen(carContext: CarContext, private val call: CarCall) : 
                 .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build())
                 .setFlags(Action.FLAG_PRIMARY)
                 .setOnClickListener(::start)
-                .setEnabled(status == null && !call.status.value.active)
+                .setEnabled(parts.ready.value.ask && status == null && !call.status.value.active)
                 .build(),
         )
         pane.addAction(

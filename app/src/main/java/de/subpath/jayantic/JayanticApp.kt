@@ -7,7 +7,6 @@ import de.subpath.jayantic.auth.Auth
 import de.subpath.jayantic.auth.AuthClock
 import de.subpath.jayantic.auth.AuthConfig
 import de.subpath.jayantic.auth.AuthLog
-import de.subpath.jayantic.auth.SessionState
 import de.subpath.jayantic.auth.newAuth
 import de.subpath.jayantic.call.Call
 import de.subpath.jayantic.call.CallAudio
@@ -27,6 +26,7 @@ import de.subpath.jayantic.phone.SignInActivity
 import de.subpath.jayantic.remote.BrowserHandoff
 import de.subpath.jayantic.remote.newAppAuthOidc
 import de.subpath.jayantic.remote.newSessionTokenSource
+import de.subpath.jayantic.remote.newStaticTokenSource
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -91,8 +91,10 @@ class JayanticApp : Application() {
         )
         val auth = newAuth(oidc, newKeystoreLoginStore(this, authLog), clock, authLog)
         val devKey = devStaticKey()
-        val tokens = newSessionTokenSource(auth, devKey)
-        val gateway = gateway(tokens)
+        // Two credentials: the call service takes the login, the gateway behind Ask only API keys so
+        // far. With the development key, Ask uses it also while signed in, and Call keeps the login.
+        val callTokens = newSessionTokenSource(auth, devKey)
+        val gateway = gateway(devKey?.let(::newStaticTokenSource) ?: newSessionTokenSource(auth))
         val turn = newVoiceTurn(
             VoicePorts(
                 backend = gateway.backend,
@@ -109,17 +111,26 @@ class JayanticApp : Application() {
             io = Dispatchers.IO,
         )
         val callUrls = newCallUrlStore(this)
+        // Ask and Call share the microphone: a call takes it from a running turn, and no turn
+        // starts while a call runs.
+        lateinit var calls: CallRunner
+        val turns = newTurnRunner(turn, scope, microphoneTaken = { calls.status.value.active })
+        calls = newCallRunner(
+            { audio -> newCallNow(callTokens, callUrls, audio) },
+            scope,
+            takeMicrophone = turns::stop,
+        )
         parts = Parts(
             log = log,
             turn = turn,
-            runner = newTurnRunner(turn, scope),
-            call = newCallRunner({ audio -> newCallNow(tokens, callUrls, audio) }, scope),
+            runner = turns,
+            call = calls,
             callUrls = callUrls,
             auth = auth,
             signInHandoff = oidc,
             scope = scope,
-            ready = auth.state.map { it is SessionState.SignedIn || (devKey != null && it is SessionState.SignedOut) }
-                .stateIn(scope, SharingStarted.Eagerly, false),
+            ready = auth.state.map { Readiness.of(it, devKey != null) }
+                .stateIn(scope, SharingStarted.Eagerly, Readiness.NONE),
         )
         if (BuildConfig.DEBUG) registerDebugRefresh(auth, scope)
     }
@@ -175,7 +186,7 @@ class JayanticApp : Application() {
     }
 
     /**
-     * The development fallback: the static key from local.properties, only in a debug build and
+     * The development key: the static key from local.properties, only in a debug build and
      * only with `jayantic.devStaticKey=true`. Release builds have neither (build.gradle.kts).
      */
     private fun devStaticKey(): AccessToken? {
@@ -215,8 +226,8 @@ class Parts(
     val signInHandoff: BrowserHandoff,
     /** The application's scope, for work that must outlive a screen (sign-in). */
     val scope: CoroutineScope,
-    /** True if Ask and Call may run: someone is signed in, or the development key stands in. */
-    val ready: StateFlow<Boolean>,
+    /** Which of Ask and Call have a credential: the login or the development key. */
+    val ready: StateFlow<Readiness>,
 )
 
 val Context.parts: Parts

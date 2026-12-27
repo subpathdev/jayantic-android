@@ -311,10 +311,21 @@ interface CallRunner {
     fun interrupt()
 }
 
-/** [factory] builds a call with the given audio, or with the phone's own for null. */
-fun newCallRunner(factory: (CallAudio?) -> Call, scope: CoroutineScope): CallRunner = ScopedCallRunner(factory, scope)
+/**
+ * [factory] builds a call with the given audio, or with the phone's own for null. [takeMicrophone]
+ * makes others let go of the microphone; a call runs only after it returned.
+ */
+fun newCallRunner(
+    factory: (CallAudio?) -> Call,
+    scope: CoroutineScope,
+    takeMicrophone: suspend () -> Unit = {},
+): CallRunner = ScopedCallRunner(factory, scope, takeMicrophone)
 
-private class ScopedCallRunner(private val factory: (CallAudio?) -> Call, private val scope: CoroutineScope) : CallRunner {
+private class ScopedCallRunner(
+    private val factory: (CallAudio?) -> Call,
+    private val scope: CoroutineScope,
+    private val takeMicrophone: suspend () -> Unit,
+) : CallRunner {
     private var nextAudio: CallAudio? = null
 
     private val mutableStatus = MutableStateFlow(CallStatus())
@@ -342,6 +353,7 @@ private class ScopedCallRunner(private val factory: (CallAudio?) -> Call, privat
             val mirror = launch { next.status.collect { mutableStatus.value = it } }
             val meter = launch { next.level.collect { mutableLevel.value = it } }
             try {
+                takeMicrophone()
                 val reason = next.run()
                 mirror.cancel()
                 mutableStatus.value = next.status.value
