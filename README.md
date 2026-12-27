@@ -60,8 +60,8 @@ your Claude plan; no API key and no API costs. **Ask** works as before; the butt
 step after it, so a turn still runs through the home model first.
 
 - Outside apps can only start something new in Claude, not add to an existing chat.
-- Anthropic doesn't document this share target (only "Send to widget"), and it has not been
-  tried on a phone with the Claude app yet.
+- Anthropic doesn't document this share target (only "Send to widget"); it worked on a
+  Pixel 7 on 2026-12-27.
 - If no activity of the Claude app takes the text, a toast says the app is missing.
 
 ## Call mode
