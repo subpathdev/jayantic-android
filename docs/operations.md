@@ -10,7 +10,7 @@ Server addresses are not in the repository. Set them in `local.properties` (git-
 
 ## Login
 
-Sign in with the identity provider from the main screen. The access token is kept in memory only; the refresh token is sealed with an Android Keystore key. The development key is for debug builds only.
+Sign in with the identity provider from the main screen. The access token is kept in memory only; the refresh token is sealed with an Android Keystore key.
 
 ## Build, test, install
 

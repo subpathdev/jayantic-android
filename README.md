@@ -133,7 +133,7 @@ microphone, so only one of them records at a time:
 - starting a call cancels a running voice turn and opens the microphone only after the turn let
   go of it.
 
-They use different credentials, see [Login](#login-pocket-id) and [Development key](#development-key-not-for-release).
+Both use your login, see [Login](#login-pocket-id).
 
 ## Network
 
@@ -144,33 +144,24 @@ from outside (WireGuard, or the Voice API from ADR-0030).
 
 ## Configuration
 
-The home gateway's address (and, for development only, its API key) are not in the repo. Put them into `local.properties`
+The home gateway's address is not in the repo. Put them into `local.properties`
 in the repository root (git-ignored); the build copies them into `BuildConfig`:
 
 ```properties
 jayantic.gatewayUrl=https://<gateway host>/
-jayantic.apiKey=<the phone's gateway API key>        # development only, see "Development key"
-jayantic.devStaticKey=true                          # debug builds only: use the key while signed out
 jayantic.callUrl=wss://<call service host>/voice/v1/call   # optional, for call mode
 ```
 
-The URL is the gateway's OpenAI-compatible root (`/v1/...` is appended) and must be HTTPS. The
-key is in `~/.config/agentgateway/jayantic-android.key`; append it without printing it:
+The URL is the gateway's OpenAI-compatible root (`/v1/...` is appended) and must be HTTPS.
 
-```bash
-printf 'jayantic.apiKey=%s\n' "$(cat ~/.config/agentgateway/jayantic-android.key)" >> local.properties
-```
-
-Without both values the app still builds (CI does) and every turn ends as
-`BACKEND_UNAVAILABLE, error: not configured`. Never commit `local.properties` or the key. A debug
-APK built this way carries the key in its `BuildConfig`; don't hand it out.
+Without the gateway URL the app still builds (CI does) and every turn ends as
+`BACKEND_UNAVAILABLE, error: not configured`. Never commit `local.properties`.
 
 ## Login (Pocket ID)
 
 Both modes use **your own login**, not a shared key (ADR-0030). Tap **Sign in with Pocket ID** on
 the main screen, confirm your passkey in the browser, and you are back in the app, which now says
-"Signed in as <name>". While nobody is signed in, **Ask** and **Call** are disabled with a hint
-(unless the [development key](#development-key-not-for-release) is on).
+"Signed in as <name>". While nobody is signed in, **Ask** and **Call** are disabled with a hint.
 
 | Topic | Behaviour |
 | :--- | :--- |
@@ -183,24 +174,6 @@ the main screen, confirm your passkey in the browser, and you are back in the ap
 
 The Keystore key itself can only be tested on a device; the encryption, the file format and the
 failure cases run as unit tests with a software key.
-
-### Development key (not for release)
-
-**Ask needs this key today.** The gateway behind Ask (`jayantic.gatewayUrl`) only accepts API
-keys and answers a Pocket ID token with HTTP 401; only the call service takes the login. Until the
-gateway accepts the token on its model and speech routes, switch the key on, **only** in a debug
-build, in `local.properties`:
-
-```properties
-jayantic.devStaticKey=true
-```
-
-With the switch, **Ask always uses the key**, signed in or not. **Call** uses the login, and the
-key only while nobody is signed in; a failed token refresh never falls back to it. Release builds
-always get an empty key and `false` from `app/build.gradle.kts`, and the code checks
-`BuildConfig.DEBUG` as well, so `jayantic.apiKey` in `local.properties` cannot end up in or be
-used by a release build. Without the switch, Ask sends the login token and works only once the
-gateway accepts it.
 
 Debug builds can force a token request (and so a refresh of an old token):
 
@@ -403,7 +376,7 @@ app/src/main/java/de/subpath/jayantic/
              Announcer, LockState, Clock, TurnLog), TurnRunner (turns on an app-wide scope)
   remote/    adapters for the home gateway over HTTPS (OkHttp): backend wake check, speech-to-text,
              streamed chat, text-to-speech, the WAV format, the gateway config (typed model,
-             voice and reasoning effort) and the TokenSources (the login's token, the development key); the AppAuth client for Pocket
+             voice and reasoning effort) and the TokenSources (the login's token); the AppAuth client for Pocket
              ID; for calls the
              WebSocket transport, its wire types (the only place that knows the JSON and the
              binary frame layout) and the call config
@@ -440,7 +413,6 @@ car transports only use the domain's interfaces.
 ## Known limits
 
 - **Home Wi-Fi only**, see [Network](#network).
-- **Static API key** in `BuildConfig` until the ADR-0030 login is built.
 - **Car turns have no foreground service** of their own. They run on the app's scope while
   Android Auto keeps the car-app service bound; if Android kills a turn in the car, the fix is
   to start the microphone service from the phone app while it is visible.
@@ -457,7 +429,7 @@ car transports only use the domain's interfaces.
 ## About Jayantic
 
 Jayantic is a personal, self-hosted assistant: a local LLM with MCP tools (Spotify, calendar, …)
-behind an authenticated gateway (a static API key for now, a Pocket ID login per ADR-0030),
+behind an authenticated gateway (a Pocket ID login, ADR-0030 and ADR-0034),
 reached from the phone over the home network (later WireGuard). This repo contains no secrets and no server addresses.
 
 ## License

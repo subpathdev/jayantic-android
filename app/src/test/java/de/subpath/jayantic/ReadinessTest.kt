@@ -6,21 +6,10 @@ import org.junit.Test
 
 class ReadinessTest {
     @Test
-    fun `what may run for each login state`() {
-        val both = Readiness(ask = true, call = true)
-        val askOnly = Readiness(ask = true, call = false)
-        val cases = listOf(
-            Triple(SessionState.SignedIn(null), false, both),
-            Triple(SessionState.SignedIn(null), true, both),
-            Triple(SessionState.SignedOut(), false, Readiness.NONE),
-            Triple(SessionState.SignedOut(), true, both),
-            Triple(SessionState.SigningIn, false, Readiness.NONE),
-            Triple(SessionState.SigningIn, true, askOnly),
-            Triple(SessionState.RefreshFailed, false, Readiness.NONE),
-            Triple(SessionState.RefreshFailed, true, askOnly),
-        )
-        for ((session, devKey, expected) in cases) {
-            assertEquals("$session devKey=$devKey", expected, Readiness.of(session, devKey))
+    fun `only a signed-in person may ask or call`() {
+        assertEquals(Readiness(ask = true, call = true), Readiness.of(SessionState.SignedIn(null)))
+        for (session in listOf(SessionState.SignedOut(), SessionState.SigningIn, SessionState.RefreshFailed)) {
+            assertEquals("$session", Readiness.NONE, Readiness.of(session))
         }
     }
 }

@@ -37,3 +37,10 @@ internal class GatewayTestServer : AutoCloseable {
         const val KEY = "test-key-0123"
     }
 }
+
+/** A source that always returns [token]. */
+fun newStaticTokenSource(token: AccessToken): TokenSource = object : TokenSource {
+    override suspend fun token(): AccessToken = token
+
+    override fun toString(): String = "StaticTokenSource(redacted)"
+}
