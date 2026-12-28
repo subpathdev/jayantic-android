@@ -147,7 +147,8 @@ from outside (WireGuard, or the Voice API from ADR-0030).
 
 ## Configuration
 
-The server addresses are not in the repo and not in a released APK. On the phone, tap **Settings**
+The server addresses are not in the repo and not in a released APK
+(see [docs/releases.md](docs/releases.md)). On the phone, tap **Settings**
 on the main screen:
 
 | Setting | Value |
@@ -173,7 +174,7 @@ Without an address every turn ends as `BACKEND_UNAVAILABLE, error: not configure
 
 ## Login (Pocket ID)
 
-Both modes use **your own login**, not a shared key (ADR-0030). Tap **Settings**, then **Sign in**,, confirm your passkey in the browser, and you are back in the app, which now says
+Both modes use **your own login**, not a shared key (ADR-0030). Tap **Settings**, then **Sign in**, confirm your passkey in the browser, and you are back in the app, which now says
 "Signed in as <name>". While nobody is signed in, **Ask** and **Call** are disabled with a hint.
 
 | Topic | Behaviour |
@@ -210,7 +211,15 @@ adb shell am broadcast -a de.subpath.jayantic.DEBUG_REFRESH
 
 The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Install
+## Releases
+
+Merging to `main` releases a signed APK when the conventional commits call for a new version:
+[GitHub releases](https://github.com/subpathdev/jayantic-android/releases). Install and update it
+with Obtainium, and see [docs/releases.md](docs/releases.md) for versions, the signing key and what
+the car screen of a real car needs (an install from Google Play). A release and a debug build are
+signed with different keys: uninstall one before installing the other.
+
+## Install a debug build
 
 On a phone with USB debugging (or wireless debugging) enabled:
 

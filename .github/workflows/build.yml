@@ -1,3 +1,8 @@
+# Tests and lints every PR and push to main. A push to main also releases: svu works out the next
+# version from the conventional commits since the last tag, and if there is one, a signed APK is
+# built and the tag and release are created with it.
+# feat: is a minor bump, fix: a patch, and docs:, ci:, chore: and the like don't release. While
+# the version is 0.x, a breaking change is a minor bump too (.svu.yml).
 name: build
 
 on:
@@ -38,9 +43,122 @@ jobs:
       - name: Install SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.1.0" > /dev/null
       - name: Build, test, lint
-        run: ./gradlew assembleDebug testDebugUnitTest lintDebug
+        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: reports
           path: app/build/reports/
+
+  # Fails the build if a token or key slips into a commit.
+  secrets:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Every commit a PR adds must be a conventional commit, or svu can't work out
+  # the next version from it. Merge commits are left out.
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          pattern='^(feat|fix|docs|ci|chore|refactor|test|build|perf|style|revert)(\([a-z0-9._/-]+\))?!?: .+'
+          bad=0
+          while IFS= read -r line; do
+            if ! [[ "${line#* }" =~ $pattern ]]; then
+              echo "::error::not a conventional commit: $line"
+              bad=1
+            fi
+          done < <(git log --no-merges --format='%h %s' "$BASE..$HEAD")
+          if [ "$bad" = 1 ]; then
+            echo "Use type(scope): summary, e.g. 'feat(car): add a call button' or 'fix: keep the last answer'."
+          fi
+          exit "$bad"
+
+  # The APK goes up with the release: if anything fails there is no tag, and the next push retries.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, docs, secrets]
+    runs-on: ubuntu-latest
+    # Two quick merges must not work out the same version.
+    concurrency: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # svu needs the commits and tags since the last release.
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: Work out the next version
+        id: next
+        run: |
+          go install github.com/caarlos0/svu/v3@v3.4.1
+          tag="$("$(go env GOPATH)/bin/svu" next)"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Nothing to release, still at $tag."
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v6
+        if: steps.next.outputs.tag != ''
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.next.outputs.tag != ''
+        with:
+          # Nothing from an earlier run goes into a signed build.
+          cache-disabled: true
+      - name: Install SDK packages
+        if: steps.next.outputs.tag != ''
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.1.0" > /dev/null
+      - name: Build the signed APK
+        if: steps.next.outputs.tag != ''
+        env:
+          JAYANTIC_VERSION: ${{ steps.next.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.JAYANTIC_KEYSTORE_BASE64 }}
+          JAYANTIC_KEYSTORE_PASSWORD: ${{ secrets.JAYANTIC_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$JAYANTIC_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Set the secrets JAYANTIC_KEYSTORE_BASE64 and JAYANTIC_KEYSTORE_PASSWORD (docs/releases.md)."
+            exit 1
+          fi
+          export JAYANTIC_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$JAYANTIC_KEYSTORE_FILE"' EXIT
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$JAYANTIC_KEYSTORE_FILE")
+          ./gradlew assembleRelease --no-daemon --no-configuration-cache --no-build-cache
+      - name: Check the signature
+        if: steps.next.outputs.tag != ''
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/jayantic-$VERSION.apk"
+      - name: Create the release
+        if: steps.next.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.next.outputs.tag }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: gh release create "$TAG" "$RUNNER_TEMP/jayantic-$VERSION.apk" --target "$GITHUB_SHA" --generate-notes

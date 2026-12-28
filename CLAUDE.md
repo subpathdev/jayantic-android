@@ -17,5 +17,6 @@ Instructions for coding agents in **jayantic-android**: the Android and Android 
 
 - Technical text (code, comments, commits, PRs, docs) is in English, even for a German UI.
 - Work goes on a branch and lands through a pull request, never as commits straight to `main`. Don't merge without the owner's OK.
-- Commits are [Conventional Commits](https://www.conventionalcommits.org/): they decide the release.
+- Commits are [Conventional Commits](https://www.conventionalcommits.org/): they decide the release (`docs/releases.md`). Never tag or upload an APK by hand.
+- The release signing key and its password exist only in GitHub secrets and the owner's backup: never in the repository, a log or a command line.
 - A change that alters behaviour updates the README, `docs/` and `catalog-info.yaml` in the same pull request. Check the docs with `mkdocs build --strict` (`mkdocs-techdocs-core`, versions in the `docs` CI job).
