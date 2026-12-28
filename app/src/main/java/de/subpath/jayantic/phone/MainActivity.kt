@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         val log = parts.log
         val turn = parts.turn
         setContent {
-            MaterialTheme {
+            JayanticTheme {
                 val results by log.results.collectAsState()
                 val status by turn.status.collectAsState()
                 val session by parts.auth.state.collectAsState()

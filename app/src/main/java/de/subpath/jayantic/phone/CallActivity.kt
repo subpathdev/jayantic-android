@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -62,7 +61,7 @@ class CallActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val runner = parts.call
         setContent {
-            MaterialTheme {
+            JayanticTheme {
                 val status by runner.status.collectAsState()
                 val level by runner.level.collectAsState()
                 CallScreen(
@@ -128,7 +127,14 @@ private fun CallScreen(
                 FilledIconButton(
                     onClick = if (inCall) onHangUp else onStart,
                     modifier = Modifier.size(140.dp),
-                    colors = if (inCall) IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFB3261E)) else IconButtonDefaults.filledIconButtonColors(),
+                    colors = if (inCall) {
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        )
+                    } else {
+                        IconButtonDefaults.filledIconButtonColors()
+                    },
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_call),
