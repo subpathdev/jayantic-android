@@ -50,7 +50,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            JayanticTheme {
                 val session by parts.auth.state.collectAsState()
                 Scaffold { padding ->
                     Column(

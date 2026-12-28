@@ -62,7 +62,7 @@ class CallActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val runner = parts.call
         setContent {
-            MaterialTheme {
+            JayanticTheme {
                 val status by runner.status.collectAsState()
                 val level by runner.level.collectAsState()
                 CallScreen(
@@ -128,7 +128,14 @@ private fun CallScreen(
                 FilledIconButton(
                     onClick = if (inCall) onHangUp else onStart,
                     modifier = Modifier.size(140.dp),
-                    colors = if (inCall) IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFB3261E)) else IconButtonDefaults.filledIconButtonColors(),
+                    colors = if (inCall) {
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = HANG_UP_RED,
+                            contentColor = Color.White,
+                        )
+                    } else {
+                        IconButtonDefaults.filledIconButtonColors()
+                    },
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_call),
@@ -153,6 +160,9 @@ private fun CallScreen(
         }
     }
 }
+
+/** The same red in the light and the dark theme: the dark scheme's error colour is a pale pink. */
+private val HANG_UP_RED = Color(0xFFB3261E)
 
 /** Ticks once a second while the call runs; keeps the last value when it ended. */
 @Composable
