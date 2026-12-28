@@ -23,3 +23,13 @@ flowchart LR
 ```
 
 They share one microphone, so only one records at a time.
+
+## A call is a telecom call
+
+```mermaid
+flowchart LR
+    car["car screen / phone"] --> service["CallService<br/>(phoneCall, microphone)"]
+    service --> telecom["device/TelecomCalls<br/>Core-Telecom"]
+    telecom <--> android["Android telecom<br/>in-call view, routing, hang-up, mute"]
+    service --> runner["call/ CallRunner"]
+```

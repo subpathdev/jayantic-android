@@ -9,13 +9,15 @@ import de.subpath.jayantic.auth.AuthConfig
 import de.subpath.jayantic.auth.AuthLog
 import de.subpath.jayantic.auth.newAuth
 import de.subpath.jayantic.call.Call
-import de.subpath.jayantic.call.CallAudio
+import de.subpath.jayantic.call.CallEnvironment
 import de.subpath.jayantic.call.CallClock
 import de.subpath.jayantic.call.CallLog
 import de.subpath.jayantic.call.CallPorts
 import de.subpath.jayantic.call.CallRunner
 import de.subpath.jayantic.call.CallSettings
 import de.subpath.jayantic.call.EndReason
+import de.subpath.jayantic.call.SystemCalls
+import de.subpath.jayantic.device.newTelecomCalls
 import de.subpath.jayantic.call.newCall
 import de.subpath.jayantic.call.newCallRunner
 import de.subpath.jayantic.call.newFailedCall
@@ -31,7 +33,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import android.content.Intent
-import de.subpath.jayantic.device.newCallEnvironment
 import de.subpath.jayantic.device.newCallMicrophone
 import de.subpath.jayantic.device.newCallSpeaker
 import de.subpath.jayantic.device.newCallUrlStore
@@ -112,7 +113,7 @@ class JayanticApp : Application() {
         lateinit var calls: CallRunner
         val turns = newTurnRunner(turn, scope, microphoneTaken = { calls.status.value.active })
         calls = newCallRunner(
-            { audio -> newCallNow(callTokens, callUrls, audio) },
+            { environment -> newCallNow(callTokens, callUrls, environment) },
             scope,
             takeMicrophone = turns::stop,
         )
@@ -121,6 +122,7 @@ class JayanticApp : Application() {
             turn = turn,
             runner = turns,
             call = calls,
+            systemCalls = newTelecomCalls(this, getString(R.string.app_name), CallLog { Log.i(CALL_LOG_TAG, it) }),
             callUrls = callUrls,
             auth = auth,
             signInHandoff = oidc,
@@ -150,11 +152,8 @@ class JayanticApp : Application() {
 
     private val callHttp by lazy { newCallHttpClient() }
 
-    /**
-     * A call to the service at the address chosen now (settings, else local.properties), with the
-     * phone's own audio or, for a call started from the car, [audio].
-     */
-    private fun newCallNow(tokens: TokenSource, urls: CallUrlStore, audio: CallAudio?): Call {
+    /** A call to the service at the address chosen now (settings, else local.properties). */
+    private fun newCallNow(tokens: TokenSource, urls: CallUrlStore, environment: CallEnvironment): Call {
         val config = try {
             CallConfig.parse(urls.saved() ?: BuildConfig.CALL_URL, allowCleartext = BuildConfig.DEBUG)
         } catch (e: IllegalArgumentException) {
@@ -171,9 +170,9 @@ class JayanticApp : Application() {
             CallPorts(
                 transport = newOkHttpCallTransport(config, callHttp),
                 tokens = newCallTokens(tokens),
-                microphone = audio?.microphone ?: newCallMicrophone(log),
-                speaker = audio?.speaker ?: newCallSpeaker(),
-                environment = audio?.environment ?: newCallEnvironment(this, log),
+                microphone = newCallMicrophone(log),
+                speaker = newCallSpeaker(),
+                environment = environment,
                 clock = CallClock { Instant.now() },
                 log = log,
             ),
@@ -203,6 +202,7 @@ class Parts(
     val turn: VoiceTurn,
     val runner: TurnRunner,
     val call: CallRunner,
+    val systemCalls: SystemCalls,
     val callUrls: CallUrlStore,
     val auth: Auth,
     val signInHandoff: BrowserHandoff,
