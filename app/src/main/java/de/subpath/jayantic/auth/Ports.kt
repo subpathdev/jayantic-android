@@ -33,6 +33,15 @@ enum class OidcFailure {
 
 class OidcException(val failure: OidcFailure, message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/** The login provider the person chose in the settings. */
+interface ProviderStore {
+    /** The chosen provider, or the app's default. */
+    fun load(): AuthConfig
+
+    /** Null goes back to the default. */
+    fun save(config: AuthConfig?)
+}
+
 /** Keeps the login across restarts. Holds the only long-lived secret. */
 interface LoginStore {
     /** Null if there is none, or if it cannot be read (then it is gone). */

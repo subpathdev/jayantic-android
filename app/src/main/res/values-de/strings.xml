@@ -59,14 +59,14 @@
     <string name="end_microphone_failed">Das Mikrofon ist ausgefallen.</string>
     <string name="end_speaker_failed">Die Tonausgabe ist ausgefallen.</string>
     <string name="end_call_refused">Android hat den Anruf nicht zugelassen. Läuft ein anderer Anruf?</string>
-    <string name="end_not_configured">Keine Adresse für den Anrufdienst. Unten eintragen oder in local.properties (jayantic.callUrl).</string>
+    <string name="end_not_configured">Keine Adresse für den Anrufdienst. In den Einstellungen eintragen.</string>
     <string name="call_settings">Adresse des Anrufdienstes</string>
     <string name="call_url_hint">wss://host/voice/v1/call</string>
-    <string name="call_url_save">Speichern</string>
-    <string name="call_url_default">Standard verwenden</string>
-    <string name="call_url_invalid">Keine gültige Adresse: %1$s</string>
+    <string name="url_save">Speichern</string>
+    <string name="url_default">Standard verwenden</string>
+    <string name="url_invalid">Keine gültige Adresse: %1$s</string>
     <string name="call_url_saved">Gespeichert. Gilt ab dem nächsten Anruf.</string>
-    <string name="sign_in">Mit Pocket ID anmelden</string>
+    <string name="sign_in">Anmelden</string>
     <string name="sign_out">Abmelden</string>
     <string name="signed_in_as">Angemeldet als %1$s</string>
     <string name="signed_in">Angemeldet</string>
@@ -77,4 +77,14 @@
     <string name="sign_in_failed">Anmeldung fehlgeschlagen. Bitte noch einmal versuchen.</string>
     <string name="continue_in_claude">In Claude weiterchatten</string>
     <string name="claude_app_missing">Die Claude-App ist nicht installiert.</string>
+    <string name="settings">Einstellungen</string>
+    <string name="gateway_settings">Adresse des Heim-Gateways</string>
+    <string name="gateway_url_saved">Gespeichert. Gilt ab der nächsten Frage.</string>
+    <string name="login_settings">Anmeldedienst</string>
+    <string name="login_issuer">Adresse des Anbieters (Issuer)</string>
+    <string name="login_client_id">Client-ID</string>
+    <string name="login_resource">API, für die die Anmeldung gilt (Resource)</string>
+    <string name="login_redirect">Diese Redirect-Adresse beim Anbieter eintragen: %1$s</string>
+    <string name="login_invalid">Ungültig: %1$s</string>
+    <string name="login_saved">Gespeichert. Eine Änderung meldet dich ab.</string>
 </resources>

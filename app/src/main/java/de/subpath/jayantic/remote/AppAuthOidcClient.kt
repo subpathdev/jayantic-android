@@ -7,6 +7,7 @@ import de.subpath.jayantic.auth.AuthConfig
 import de.subpath.jayantic.auth.AuthClock
 import de.subpath.jayantic.auth.AuthLog
 import de.subpath.jayantic.auth.BearerToken
+import de.subpath.jayantic.auth.Issuer
 import de.subpath.jayantic.auth.Grant
 import de.subpath.jayantic.auth.OidcClient
 import de.subpath.jayantic.auth.OidcException
@@ -48,7 +49,7 @@ interface BrowserHandoff {
 interface AppAuthOidc : OidcClient, BrowserHandoff
 
 /**
- * Pocket ID through AppAuth: discovery document, authorization code with PKCE (S256) in the
+ * An OpenID provider (Pocket ID by default) through AppAuth: discovery document, authorization code with PKCE (S256) in the
  * system browser (a Custom Tab), `resource` on both requests so the access token is for the
  * Voice API, refresh with the refresh token.
  *
@@ -56,17 +57,17 @@ interface AppAuthOidc : OidcClient, BrowserHandoff
  */
 fun newAppAuthOidc(
     context: Context,
-    config: AuthConfig,
+    provider: () -> AuthConfig,
     clock: AuthClock,
     log: AuthLog,
     showSignIn: () -> Unit,
-): AppAuthOidc = AppAuthOidcClient(context.applicationContext, config, clock, log, showSignIn)
+): AppAuthOidc = AppAuthOidcClient(context.applicationContext, provider, clock, log, showSignIn)
 
 private val SIGN_IN_TIMEOUT: Duration = Duration.ofMinutes(10)
 
 private class AppAuthOidcClient(
     private val context: Context,
-    private val config: AuthConfig,
+    private val provider: () -> AuthConfig,
     private val clock: AuthClock,
     private val log: AuthLog,
     private val showSignIn: () -> Unit,
@@ -74,12 +75,12 @@ private class AppAuthOidcClient(
     private val service by lazy { AuthorizationService(context) }
 
     @Volatile
-    private var discovered: AuthorizationServiceConfiguration? = null
+    private var discovered: Pair<Issuer, AuthorizationServiceConfiguration>? = null
 
     private class Pending(val intent: Intent, val result: CompletableDeferred<Intent?>)
 
     private val pending = AtomicReference<Pending?>()
-    private val resourceParameter = mapOf("resource" to config.resource.toString())
+    private fun resourceParameter(config: AuthConfig) = mapOf("resource" to config.resource.toString())
 
     override fun take(): Intent? = pending.get()?.intent
 
@@ -88,7 +89,8 @@ private class AppAuthOidcClient(
     }
 
     override suspend fun authorize(): Grant {
-        val serviceConfig = discover()
+        val config = provider()
+        val serviceConfig = discover(config.issuer)
         val request = AuthorizationRequest.Builder(
             serviceConfig,
             config.clientId.toString(),
@@ -96,7 +98,7 @@ private class AppAuthOidcClient(
             Uri.parse(config.redirect.toString()),
         )
             .setScope(config.scopes.toString())
-            .setAdditionalParameters(resourceParameter)
+            .setAdditionalParameters(resourceParameter(config))
             .build()
         check(request.codeVerifierChallengeMethod == "S256") { "PKCE with S256 is required" }
 
@@ -112,30 +114,31 @@ private class AppAuthOidcClient(
         val response = AuthorizationResponse.fromIntent(data)
         if (response == null) throw failure(AuthorizationException.fromIntent(data))
 
-        val tokens = tokenRequest(response.createTokenExchangeRequest(resourceParameter))
-        return grantFrom(tokens, previousPerson = null)
+        val tokens = tokenRequest(response.createTokenExchangeRequest(resourceParameter(config)))
+        return grantFrom(config, tokens, previousPerson = null)
     }
 
     override suspend fun refresh(token: RefreshToken): Grant {
-        val request = TokenRequest.Builder(discover(), config.clientId.toString())
+        val config = provider()
+        val request = TokenRequest.Builder(discover(config.issuer), config.clientId.toString())
             .setGrantType(GrantTypeValues.REFRESH_TOKEN)
             .setRefreshToken(token.reveal())
-            .setAdditionalParameters(resourceParameter)
+            .setAdditionalParameters(resourceParameter(config))
             .build()
-        return grantFrom(tokenRequest(request), previousPerson = null)
+        return grantFrom(config, tokenRequest(request), previousPerson = null)
     }
 
-    private suspend fun discover(): AuthorizationServiceConfiguration {
-        discovered?.let { return it }
+    private suspend fun discover(issuer: Issuer): AuthorizationServiceConfiguration {
+        discovered?.let { (of, found) -> if (of == issuer) return found }
         val found = suspendCancellableCoroutine<AuthorizationServiceConfiguration> { cont ->
-            AuthorizationServiceConfiguration.fetchFromIssuer(Uri.parse(config.issuer.toString())) { c, e ->
+            AuthorizationServiceConfiguration.fetchFromIssuer(Uri.parse(issuer.toString())) { c, e ->
                 when {
                     c != null -> cont.resume(c)
                     else -> cont.resumeWithException(failure(e))
                 }
             }
         }
-        discovered = found
+        discovered = issuer to found
         return found
     }
 
@@ -149,7 +152,7 @@ private class AppAuthOidcClient(
             }
         }
 
-    private fun grantFrom(tokens: TokenResponse, previousPerson: Person?): Grant {
+    private fun grantFrom(config: AuthConfig, tokens: TokenResponse, previousPerson: Person?): Grant {
         val access = tokens.accessToken ?: throw OidcException(OidcFailure.REJECTED, "the provider sent no access token")
         val jwt = JwtPayload.parse(access)
         if (jwt != null) {
@@ -197,5 +200,5 @@ private class AppAuthOidcClient(
         return OidcException(kind, what, e)
     }
 
-    override fun toString(): String = "AppAuthOidcClient($config)"
+    override fun toString(): String = "AppAuthOidcClient(${provider()})"
 }

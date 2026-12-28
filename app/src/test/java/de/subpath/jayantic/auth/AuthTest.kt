@@ -51,7 +51,28 @@ class AuthTest {
     private val clock = FakeClock()
     private val oidc = FakeOidc(clock)
     private val store = FakeStore()
-    private fun auth(): Auth = newAuth(oidc, store, clock)
+    private fun auth(): SwitchableAuth = newAuth(oidc, store, clock)
+
+    @Test
+    fun `changing the provider forgets the login before the change runs`() = runTest {
+        val auth = auth()
+        auth.signIn()
+        var loginAtChange: StoredLogin? = StoredLogin(RefreshToken.parse("unset"), null)
+        auth.changeProvider { loginAtChange = store.login }
+        assertNull(loginAtChange)
+        assertEquals(SessionState.SignedOut(), auth.state.value)
+        assertThrows(AuthException::class.java) { kotlinx.coroutines.runBlocking { auth.accessToken() } }
+        assertEquals(0, oidc.refreshCalls)
+    }
+
+    @Test
+    fun `a provider is checked part by part`() {
+        val other = AuthConfig.of("https://id.example", " client ", "https://api.example/voice")
+        assertEquals("client", other.clientId.toString())
+        assertFalse(other.sameAs(AuthConfig.jayantic()))
+        assertThrows(IllegalArgumentException::class.java) { AuthConfig.of("http://id.example", "c", "https://api.example") }
+        assertThrows(IllegalArgumentException::class.java) { AuthConfig.of("https://id.example", "", "https://api.example") }
+    }
 
     @Test
     fun `starts signed out without a stored login and signed in with one`() {

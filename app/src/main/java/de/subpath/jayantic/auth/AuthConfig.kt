@@ -13,7 +13,26 @@ class AuthConfig(
 ) {
     override fun toString(): String = "AuthConfig($issuer, client=$clientId, resource=$resource, scopes=$scopes)"
 
+    /** True if this and [other] would sign in the same way. */
+    fun sameAs(other: AuthConfig): Boolean =
+        issuer == other.issuer && clientId == other.clientId && resource == other.resource
+
     companion object {
+        /**
+         * The app's login with another provider, client or API. The redirect and the scopes are the
+         * app's own. Throws [IllegalArgumentException] for a part that is not valid.
+         */
+        fun of(issuer: String, clientId: String, resource: String): AuthConfig {
+            val default = jayantic()
+            return AuthConfig(
+                Issuer.parse(issuer.trim()),
+                ClientId.parse(clientId.trim()),
+                default.redirect,
+                Resource.parse(resource.trim()),
+                default.scopes,
+            )
+        }
+
         /** Jayantic's Android client at Pocket ID, for the Voice API (ADR-0030). None of it is secret. */
         fun jayantic(): AuthConfig = AuthConfig(
             issuer = Issuer.parse("https://id.subpath.de"),

@@ -78,7 +78,8 @@ reports new ones.
    settings and login go with it, so sign in again afterwards.
 2. Install Obtainium from its GitHub releases page and allow it to install apps.
 3. In Obtainium choose **Add App**, enter `https://github.com/subpathdev/jayantic-android` and add it.
-4. Tap **Install**, then open Jayantic and tap **Sign in with Pocket ID**.
+4. Tap **Install**, then open Jayantic, tap **Settings**, enter the gateway and call service
+   addresses and tap **Sign in**.
 
 Updates: Obtainium checks in the background and offers the new version; settings and login stay.
 A debug build can't be installed over a release (uninstall first, as above).

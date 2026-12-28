@@ -42,6 +42,11 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Not exported: the addresses decide where the login's token is sent. -->
+        <activity
+            android:name=".phone.SettingsActivity"
+            android:exported="false" />
+
         <activity
             android:name=".phone.CallActivity"
             android:exported="false" />
