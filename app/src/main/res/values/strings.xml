@@ -61,14 +61,14 @@
     <string name="end_microphone_failed">The microphone failed.</string>
     <string name="end_speaker_failed">The audio output failed.</string>
     <string name="end_call_refused">Android did not allow the call. Is another call running?</string>
-    <string name="end_not_configured">No call service address. Set it below or in local.properties (jayantic.callUrl).</string>
+    <string name="end_not_configured">No call service address. Enter it in the settings.</string>
     <string name="call_settings">Call service address</string>
     <string name="call_url_hint">wss://host/voice/v1/call</string>
-    <string name="call_url_save">Save</string>
-    <string name="call_url_default">Use default</string>
-    <string name="call_url_invalid">Not a valid address: %1$s</string>
+    <string name="url_save">Save</string>
+    <string name="url_default">Use default</string>
+    <string name="url_invalid">Not a valid address: %1$s</string>
     <string name="call_url_saved">Saved. It applies to the next call.</string>
-    <string name="sign_in">Sign in with Pocket ID</string>
+    <string name="sign_in">Sign in</string>
     <string name="sign_out">Sign out</string>
     <string name="signed_in_as">Signed in as %1$s</string>
     <string name="signed_in">Signed in</string>
@@ -79,4 +79,15 @@
     <string name="sign_in_failed">Sign-in failed. Try again.</string>
     <string name="continue_in_claude">Continue in Claude</string>
     <string name="claude_app_missing">The Claude app is not installed.</string>
+    <string name="settings">Settings</string>
+    <string name="gateway_settings">Home gateway address</string>
+    <string name="gateway_url_hint" translatable="false">https://host/</string>
+    <string name="gateway_url_saved">Saved. It applies to the next question.</string>
+    <string name="login_settings">Login provider</string>
+    <string name="login_issuer">Provider address (issuer)</string>
+    <string name="login_client_id">Client ID</string>
+    <string name="login_resource">API the login is for (resource)</string>
+    <string name="login_redirect">Register this redirect address at the provider: %1$s</string>
+    <string name="login_invalid">Not valid: %1$s</string>
+    <string name="login_saved">Saved. A change signs you out.</string>
 </resources>

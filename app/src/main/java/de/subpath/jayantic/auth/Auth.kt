@@ -56,7 +56,16 @@ interface Auth {
     }
 }
 
-fun newAuth(oidc: OidcClient, store: LoginStore, clock: AuthClock, log: AuthLog = AuthLog {}): Auth =
+/** An [Auth] whose provider can be changed while the app runs. */
+interface SwitchableAuth : Auth {
+    /**
+     * Forgets the login and then runs [change], which switches the provider. No refresh runs in
+     * between, so the old provider's refresh token never reaches the new one.
+     */
+    suspend fun changeProvider(change: () -> Unit)
+}
+
+fun newAuth(oidc: OidcClient, store: LoginStore, clock: AuthClock, log: AuthLog = AuthLog {}): SwitchableAuth =
     AuthImpl(oidc, store, clock, log)
 
 private class AuthImpl(
@@ -64,7 +73,7 @@ private class AuthImpl(
     private val store: LoginStore,
     private val clock: AuthClock,
     private val log: AuthLog,
-) : Auth {
+) : SwitchableAuth {
     /** Guards [login], [cached] and the refresh: one refresh at a time. */
     private val lock = Mutex()
     private var login: StoredLogin? = store.load()
@@ -109,13 +118,24 @@ private class AuthImpl(
     }
 
     override suspend fun signOut() {
-        lock.withLock {
-            store.clear()
-            login = null
-            cached = null
-            mutableState.value = SessionState.SignedOut()
-        }
+        lock.withLock { forget() }
         log.log("signed out")
+    }
+
+    override suspend fun changeProvider(change: () -> Unit) {
+        lock.withLock {
+            forget()
+            change()
+        }
+        log.log("login provider changed, signed out")
+    }
+
+    /** Must be called with [lock] held. */
+    private fun forget() {
+        store.clear()
+        login = null
+        cached = null
+        mutableState.value = SessionState.SignedOut()
     }
 
     override suspend fun accessToken(): BearerToken {

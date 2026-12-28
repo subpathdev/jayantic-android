@@ -17,16 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,21 +38,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import de.subpath.jayantic.BuildConfig
 import de.subpath.jayantic.R
 import de.subpath.jayantic.call.CallState
 import de.subpath.jayantic.call.CallStatus
 import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
-import de.subpath.jayantic.remote.CallConfig
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
 
 /**
- * The call screen: start and hang up, what the call is doing, a level meter, the last words and
- * the call service's address. The call itself lives in [CallService], so leaving the screen
- * (or switching it off) doesn't end it.
+ * The call screen: start and hang up, what the call is doing, a level meter and the last words.
+ * The call itself lives in [CallService], so leaving the screen (or switching it off) doesn't end it.
  */
 class CallActivity : ComponentActivity() {
     private val permissions = registerForActivityResult(
@@ -69,7 +61,6 @@ class CallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val runner = parts.call
-        val urls = parts.callUrls
         setContent {
             MaterialTheme {
                 val status by runner.status.collectAsState()
@@ -77,10 +68,8 @@ class CallActivity : ComponentActivity() {
                 CallScreen(
                     status = status,
                     level = level.value.toFloat(),
-                    savedUrl = urls.saved().orEmpty(),
                     onStart = ::startCall,
                     onHangUp = { CallService.hangUp(this) },
-                    onSaveUrl = { urls.save(it) },
                     onBack = ::finish,
                 )
             }
@@ -120,10 +109,8 @@ class CallActivity : ComponentActivity() {
 private fun CallScreen(
     status: CallStatus,
     level: Float,
-    savedUrl: String,
     onStart: () -> Unit,
     onHangUp: () -> Unit,
-    onSaveUrl: (String?) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -163,8 +150,6 @@ private fun CallScreen(
             status.firstAudio?.let { Text(stringResource(R.string.call_first_audio, it.toMillis()), style = MaterialTheme.typography.bodySmall) }
             status.transcript?.let { Text(stringResource(R.string.you_said, it), style = MaterialTheme.typography.bodyLarge) }
             status.reply?.let { Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyLarge) }
-            HorizontalDivider()
-            UrlSettings(savedUrl, onSaveUrl)
         }
     }
 }
@@ -182,42 +167,4 @@ private fun Elapsed(startedAt: Instant?, finished: Boolean) {
         seconds = Duration.between(startedAt, Instant.now()).seconds
     }
     Text(stringResource(R.string.call_elapsed, formatElapsed(seconds)), style = MaterialTheme.typography.bodyMedium)
-}
-
-/** The call service's address: the saved one, or the build's default when empty. */
-@Composable
-private fun UrlSettings(savedUrl: String, onSave: (String?) -> Unit) {
-    var text by remember(savedUrl) { mutableStateOf(savedUrl) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val invalid = stringResource(R.string.call_url_invalid, "")
-    val saved = stringResource(R.string.call_url_saved)
-    Text(stringResource(R.string.call_settings), style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it; message = null },
-        placeholder = { Text(stringResource(R.string.call_url_hint)) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = {
-            val problem = try {
-                CallConfig.parse(text, allowCleartext = BuildConfig.DEBUG)
-                null
-            } catch (e: IllegalArgumentException) {
-                e.message
-            }
-            if (problem == null) {
-                onSave(text)
-                message = saved
-            } else {
-                message = invalid + problem
-            }
-        }) { Text(stringResource(R.string.call_url_save)) }
-        OutlinedButton(
-            onClick = { text = ""; onSave(null); message = saved },
-            colors = ButtonDefaults.outlinedButtonColors(),
-        ) { Text(stringResource(R.string.call_url_default)) }
-    }
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
