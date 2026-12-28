@@ -139,15 +139,11 @@ jobs:
           JAYANTIC_VERSION: ${{ steps.next.outputs.version }}
           KEYSTORE_BASE64: ${{ secrets.JAYANTIC_KEYSTORE_BASE64 }}
           JAYANTIC_KEYSTORE_PASSWORD: ${{ secrets.JAYANTIC_KEYSTORE_PASSWORD }}
-          JAYANTIC_GATEWAY_URL: ${{ secrets.JAYANTIC_GATEWAY_URL }}
-          JAYANTIC_CALL_URL: ${{ secrets.JAYANTIC_CALL_URL }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$JAYANTIC_KEYSTORE_PASSWORD" ]; then
             echo "::error::Set the secrets JAYANTIC_KEYSTORE_BASE64 and JAYANTIC_KEYSTORE_PASSWORD (docs/releases.md)."
             exit 1
           fi
-          [ -n "$JAYANTIC_GATEWAY_URL" ] || echo "::warning::JAYANTIC_GATEWAY_URL is not set: Ask will say 'not configured'."
-          [ -n "$JAYANTIC_CALL_URL" ] || echo "::warning::JAYANTIC_CALL_URL is not set: the call address has to be entered in the app."
           export JAYANTIC_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
           trap 'rm -f "$JAYANTIC_KEYSTORE_FILE"' EXIT
           (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$JAYANTIC_KEYSTORE_FILE")

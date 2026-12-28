@@ -153,8 +153,8 @@ from outside (WireGuard, or the Voice API from ADR-0030).
 ## Configuration
 
 The home gateway's address is not in the repo. Put them into `local.properties`
-in the repository root (git-ignored); the build copies them into `BuildConfig`. Releases take them
-from GitHub secrets instead (see [docs/releases.md](docs/releases.md)):
+in the repository root (git-ignored); the build copies them into `BuildConfig`. Releases
+contain none (see [docs/releases.md](docs/releases.md)):
 
 ```properties
 jayantic.gatewayUrl=https://<gateway host>/

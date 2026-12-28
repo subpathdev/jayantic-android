@@ -6,17 +6,17 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// The home gateway's and the call service's addresses come from local.properties (git-ignored) or,
-// for releases, from the environment; never from the repo. Without them the app builds and says
-// "not configured" (CI builds pull requests that way).
+// The home gateway's and the call service's addresses come from local.properties (git-ignored),
+// never from the repo and never into a release: the APK is public. Without them the app builds and
+// says "not configured" (CI builds that way).
 val local = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
 fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
 
-fun localString(name: String, environment: String): String {
-    val value = (env(environment) ?: local.getProperty(name, "")).trim()
+fun localString(name: String): String {
+    val value = local.getProperty(name, "").trim()
     require(value.none { it == '"' || it == '\\' }) { "$name must not contain quotes or backslashes" }
     return "\"$value\""
 }
@@ -54,8 +54,8 @@ android {
         versionCode = releaseVersion?.let(::versionCodeOf) ?: 1
         versionName = releaseVersion ?: "0.0.0-dev"
 
-        buildConfigField("String", "GATEWAY_URL", localString("jayantic.gatewayUrl", "JAYANTIC_GATEWAY_URL"))
-        buildConfigField("String", "CALL_URL", localString("jayantic.callUrl", "JAYANTIC_CALL_URL"))
+        buildConfigField("String", "GATEWAY_URL", localString("jayantic.gatewayUrl"))
+        buildConfigField("String", "CALL_URL", localString("jayantic.callUrl"))
 
         // AppAuth's RedirectUriReceiverActivity claims this scheme (de.subpath.jayantic:/oauth2redirect).
         manifestPlaceholders["appAuthRedirectScheme"] = "de.subpath.jayantic"

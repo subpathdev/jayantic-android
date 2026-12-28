@@ -51,22 +51,10 @@ gh secret set JAYANTIC_KEYSTORE_PASSWORD -R subpathdev/jayantic-android
 
 Once the backup is checked, delete the working copy (`rm -r ~/jayantic-signing`).
 
-## Server addresses in releases
+## Server addresses
 
-A release is built without `local.properties`. The addresses come from two optional secrets:
-
-```bash
-gh secret set JAYANTIC_GATEWAY_URL -R subpathdev/jayantic-android
-```
-
-```bash
-gh secret set JAYANTIC_CALL_URL -R subpathdev/jayantic-android
-```
-
-**The APK is a public download, so anyone can read the addresses in it.** A secret only keeps them
-out of the repository and the build log. Without `JAYANTIC_GATEWAY_URL` a released app can't run
-**Ask** (`not configured`). Without `JAYANTIC_CALL_URL` the call address can still be entered on the
-call screen.
+A release contains no server addresses: the APK is a public download, and CI builds it without
+`local.properties`. Addresses are entered in the app.
 
 ## Build a signed APK locally
 
