@@ -78,3 +78,12 @@ private class CarMicrophone(private val carContext: CarContext) : Microphone {
         const val MIN_CAR_API = 5
     }
 }
+
+/** Converts [byteCount] bytes of 16-bit little-endian PCM to samples; returns how many. */
+internal fun pcm16le(bytes: ByteArray, byteCount: Int, out: ShortArray): Int {
+    val samples = byteCount / 2
+    for (i in 0 until samples) {
+        out[i] = ((bytes[2 * i + 1].toInt() shl 8) or (bytes[2 * i].toInt() and 0xff)).toShort()
+    }
+    return samples
+}

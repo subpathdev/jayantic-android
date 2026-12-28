@@ -7,8 +7,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Calls are self-managed telecom calls (Core-Telecom). -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Call mode: audio mode and communication device, network changes, Bluetooth headsets. -->
+    <!-- Call mode: the voice turn's audio, network changes, Bluetooth headsets. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -46,15 +49,14 @@
         <service
             android:name=".phone.CallService"
             android:exported="false"
-            android:foregroundServiceType="microphone" />
+            android:foregroundServiceType="phoneCall|microphone" />
 
         <service
             android:name=".phone.VoiceSessionService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- Android Auto. IOT is a category sideloaded apps may use; revisit for calling later.
-             Must be exported without a permission so the host can bind; the HostValidator
+        <!-- Android Auto, as a calling app (needs Core-Telecom for every call). Must be exported without a permission so the host can bind; the HostValidator
              in JayanticCarAppService checks who binds. -->
         <service
             android:name=".car.JayanticCarAppService"
@@ -62,7 +64,7 @@
             tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
+                <category android:name="androidx.car.app.category.CALLING" />
             </intent-filter>
         </service>
 

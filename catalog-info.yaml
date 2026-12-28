@@ -8,7 +8,7 @@ metadata:
   annotations:
     github.com/project-slug: subpathdev/jayantic-android
     backstage.io/techdocs-ref: dir:.
-  tags: [android]
+  tags: [android, android-auto]
 spec:
   type: mobile-app
   lifecycle: experimental
