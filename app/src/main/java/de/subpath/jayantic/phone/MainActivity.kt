@@ -33,8 +33,8 @@ import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
 import de.subpath.jayantic.Readiness
 import de.subpath.jayantic.auth.SessionState
-import de.subpath.jayantic.auth.SignInResult
 import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
@@ -80,9 +80,11 @@ class MainActivity : ComponentActivity() {
 
     /** Runs on the application's scope: the browser round trip must outlive this screen. */
     private fun signIn() {
+        // Not `this`: the toast may come after this screen is gone.
+        val context = applicationContext
         parts.scope.launch {
-            if (parts.auth.signIn() == SignInResult.FAILED) {
-                Toast.makeText(applicationContext, R.string.sign_in_failed, Toast.LENGTH_LONG).show()
+            parts.auth.signIn(onFailedContext = Dispatchers.Main) {
+                Toast.makeText(context, R.string.sign_in_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
