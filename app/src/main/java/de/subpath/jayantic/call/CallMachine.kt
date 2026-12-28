@@ -61,6 +61,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     private var connected = false
     private var ended = false
     private var hangingUp = false
+    private var paused = false
     private var muted = false
     private var bargeAllowed = true
     private var startedAt: Instant? = null
@@ -96,7 +97,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
 
     fun status() = CallStatus(
         state = state, startedAt = startedAt, transcript = transcript, reply = reply,
-        notice = notice, reconnectAttempt = attempt,
+        notice = if (paused) Notice.PAUSED else notice, reconnectAttempt = attempt,
         route = route, processing = processing, firstAudio = firstAudio, ended = endReason,
     )
 
@@ -134,7 +135,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     // --- microphone: endpointing and barge-in ---
 
     private fun mic(input: Input.Mic): List<Effect> {
-        if (!connected) return emptyList()
+        if (!connected || paused) return emptyList()
         // Muted is silence, not a stop: a running utterance ends by itself.
         val frame = if (muted) ShortArray(input.frame.size) else input.frame
         val busy = serverState == ServiceState.THINKING || serverState == ServiceState.SPEAKING ||
@@ -208,7 +209,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
         is ServerEvent.State -> {
             serverState = event.state
             if (event.state == ServiceState.LISTENING) awaitingAnswer = false
-            mapState(event.state)?.let { state = it }
+            if (!paused) mapState(event.state)?.let { state = it }
             emptyList()
         }
         is ServerEvent.Transcript -> if (awaitingCancel) emptyList() else {
@@ -219,7 +220,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             emptyList()
         }
         is ServerEvent.ReplyText -> {
-            if (discarded(event.turn) || awaitingCancel) {
+            if (discarded(event.turn) || paused || awaitingCancel) {
                 emptyList()
             } else {
                 reply = if (event.sentence == 0 || reply == null) event.text else "$reply ${event.text}"
@@ -297,7 +298,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     }
 
     private fun audioFrame(event: ServerEvent.Audio, now: Instant): List<Effect> {
-        if (discarded(event.turn) || awaitingCancel) return emptyList()
+        if (discarded(event.turn) || paused || awaitingCancel) return emptyList()
         answerTurn = maxOf(answerTurn ?: event.turn, event.turn)
         val out = mutableListOf<Effect>()
         voiceEnd?.let {
@@ -398,7 +399,11 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     // --- hold, mute, route and network ---
 
     private fun environment(event: EnvironmentEvent, now: Instant): List<Effect> = when (event) {
-        EnvironmentEvent.Held -> finish(EndReason.PHONE_CALL)
+        EnvironmentEvent.Held -> pause()
+        EnvironmentEvent.Resumed -> {
+            paused = false
+            emptyList()
+        }
         is EnvironmentEvent.Muted -> {
             muted = event.muted
             listOf(Effect.Log("muted=${event.muted}"))
@@ -411,6 +416,22 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             } else {
                 emptyList()
             }
+    }
+
+    /** The call is on hold: stop what plays, drop a running utterance, ignore the microphone. */
+    private fun pause(): List<Effect> {
+        if (paused) return emptyList()
+        paused = true
+        val out = mutableListOf<Effect>()
+        val turn = answerTurn
+        out += Effect.Barge(turn)
+        turn?.let { discardUpTo = maxOf(discardUpTo ?: it, it) }
+        answerTurn = null
+        if (detector.inSpeech) {
+            detector.reset()
+            out += Effect.Send(ClientMessage.SpeechCancel)
+        }
+        return out
     }
 
     private companion object {

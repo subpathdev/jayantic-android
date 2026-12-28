@@ -10,6 +10,9 @@ enum class Notice {
 
     /** A step of the last answer failed on the service; the user may ask again. */
     ANSWER_FAILED,
+
+    /** The call is on hold. */
+    PAUSED,
 }
 
 /**

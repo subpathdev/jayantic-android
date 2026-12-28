@@ -40,7 +40,6 @@ internal fun EndReason.label(context: Context): String = context.getString(
         EndReason.MICROPHONE_FAILED -> R.string.end_microphone_failed
         EndReason.SPEAKER_FAILED -> R.string.end_speaker_failed
         EndReason.CALL_REFUSED -> R.string.end_call_refused
-        EndReason.PHONE_CALL -> R.string.end_phone_call
         EndReason.NOT_CONFIGURED -> R.string.end_not_configured
     },
 )
@@ -49,6 +48,7 @@ internal fun Notice.label(context: Context): String = context.getString(
     when (this) {
         Notice.SESSION_RESTARTED -> R.string.notice_session_restarted
         Notice.ANSWER_FAILED -> R.string.notice_answer_failed
+        Notice.PAUSED -> R.string.notice_paused
     },
 )
 

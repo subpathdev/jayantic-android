@@ -129,9 +129,6 @@ enum class EndReason {
     /** The platform did not allow the call. */
     CALL_REFUSED,
 
-    /** Another phone call was answered. */
-    PHONE_CALL,
-
 
     NOT_CONFIGURED,
 }

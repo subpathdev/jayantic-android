@@ -104,11 +104,11 @@ interface EnvironmentSession : AutoCloseable {
 }
 
 sealed interface EnvironmentEvent {
-    /**
-     * The platform put the call on hold: another call was answered. The call ends then, because
-     * Android does not take it off hold again when the other call is over.
-     */
+    /** The call was put on hold: the car's hold button, or another call was answered. */
     data object Held : EnvironmentEvent
+
+    /** The call is active again. */
+    data object Resumed : EnvironmentEvent
 
     /** The user muted or unmuted the microphone (the car's or headset's button). */
     class Muted(val muted: Boolean) : EnvironmentEvent

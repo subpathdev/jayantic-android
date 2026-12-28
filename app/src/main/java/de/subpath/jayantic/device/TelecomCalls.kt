@@ -51,7 +51,7 @@ private class TelecomCalls(private val context: Context, private val name: Strin
             address = "sip:assistant@jayantic.invalid".toUri(),
             direction = CallAttributesCompat.DIRECTION_OUTGOING,
             callType = CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
-            // Lets a phone call be answered during this one; this one then ends (see the call rules).
+            // The car's hold button and an answered phone call pause this call instead of ending it.
             callCapabilities = CallAttributesCompat.SUPPORTS_SET_INACTIVE,
         )
         try {
@@ -62,7 +62,7 @@ private class TelecomCalls(private val context: Context, private val name: Strin
                     log.line("telecom: hung up (cause ${it.code})")
                     onHangUp()
                 },
-                onSetActive = {},
+                onSetActive = { events.trySend(EnvironmentEvent.Resumed) },
                 onSetInactive = { events.trySend(EnvironmentEvent.Held) },
             ) {
                 launch {

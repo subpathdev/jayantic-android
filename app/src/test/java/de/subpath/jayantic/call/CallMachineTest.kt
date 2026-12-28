@@ -414,11 +414,16 @@ class CallMachineTest {
     // --- hold, mute, route ---
 
     @Test
-    fun `a call put on hold by another call ends and stops playback`() {
+    fun `a call on hold stops playback and ignores the microphone until it is resumed`() {
         speaking()
         val fx = machine.handle(Input.Environment(EnvironmentEvent.Held, now()))
-        assertTrue(fx.any { it is Effect.Barge })
-        assertEquals(EndReason.PHONE_CALL, fx.all<Effect.Finish>().single().reason)
+        assertEquals(turn(1), (fx.first() as Effect.Barge).turn)
+        assertEquals(Notice.PAUSED, machine.status().notice)
+        assertTrue(mic(Frames.loud(30)).isEmpty())
+        assertTrue(server(ServerEvent.Audio(turn(1), 1, ShortArray(10))).isEmpty())
+        machine.handle(Input.Environment(EnvironmentEvent.Resumed, now()))
+        assertNull(machine.status().notice)
+        assertTrue(mic(Frames.quiet(20) + Frames.loud(12), busy = true).any { it is Effect.Send })
     }
 
     @Test

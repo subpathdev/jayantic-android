@@ -84,8 +84,8 @@ of types `phoneCall` and `microphone`, with a call notification and **Hang up**)
 | Mute | The mute button of the car, a headset or the system makes the call hear silence. |
 | Reconnect | A dropped connection is resumed with the session id: at once, then 0.5, 1, 2 and every 4 s; at once again when Android reports a new network; gives up after 60 s. An answer cut off by the drop is not replayed. An unknown session starts a new call and the screen says that the service forgot what was said. |
 | Token | Asked per connection and per renewal from the `TokenSource` (the Pocket ID login, see [Login](#login-pocket-id)). On `token.expiring` the app sends a fresh `token`; a refused renewal is retried three times. |
-| Phone calls | A ringing phone changes nothing. A phone call that is **answered** puts this call on hold and **ends** it: Android would not take it off hold again afterwards. |
-| Endings | The screen says why a call ended: hung up, 30 minutes reached, two minutes of silence, replaced by another call, refused key, service busy, connection lost for a minute, microphone or speaker failed, phone call, Android refused the call. |
+| Hold and phone calls | A ringing phone changes nothing. The car's **hold** button, or a phone call that is answered, **pauses** the call (playback stops, the microphone is ignored). Hold pressed again resumes it. Android does not resume it by itself after a phone call, so without that the call service ends it after its silence limit. |
+| Endings | The screen says why a call ended: hung up, 30 minutes reached, two minutes of silence, replaced by another call, refused key, service busy, connection lost for a minute, microphone or speaker failed, Android refused the call. |
 
 Measurements go to `adb logcat -s JayanticCall` without what was said: time to connect and to
 `ready`, last word to first audio, how long stopping playback took on a barge-in, state changes,
@@ -108,7 +108,7 @@ Android 17, the local network.
 The app is a **calling app** for Android Auto (`androidx.car.app.category.CALLING`). On the car
 screen **one tap on Call** starts a call; nothing needs to be touched on the phone, provided you
 signed in and allowed the microphone there before. Android Auto then shows **its own in-call view**
-for the call, with hang up and mute, in place of the app's screens. The app's call screen (state,
+for the call, with hang up, mute and hold, in place of the app's screens. The app's call screen (state,
 last words, **Start call** / **Hang up**, **Interrupt**) is what you see when you go back to the app.
 
 | Topic | Behaviour |
@@ -374,7 +374,7 @@ app/src/main/java/de/subpath/jayantic/
              Resource, RedirectUri, Scopes, tokens that print redacted) and the ports (OidcClient,
              LoginStore, AuthClock, AuthLog)
   call/      domain of the call mode: CallMachine (the rules: states, barge-in, reconnect with
-             backoff, token renewal, endings, end on hold, mute; no I/O), SpeechDetector
+             backoff, token renewal, endings, pause on hold, mute; no I/O), SpeechDetector
              (energy endpointer with debounce), CallSession (executes the machine's effects against
              the ports), CallRunner (one call at a time on the app scope), values (SessionId,
              TurnId, CallToken, CallState, EndReason, Route), the messages and the ports
