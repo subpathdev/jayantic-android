@@ -21,7 +21,7 @@ import de.subpath.jayantic.device.newTelecomCalls
 import de.subpath.jayantic.call.newCall
 import de.subpath.jayantic.call.newCallRunner
 import de.subpath.jayantic.call.newFailedCall
-import de.subpath.jayantic.device.CallUrlStore
+import de.subpath.jayantic.device.UrlStore
 import de.subpath.jayantic.device.newAudioTrackPlayer
 import de.subpath.jayantic.device.newKeystoreLoginStore
 import de.subpath.jayantic.phone.SignInActivity
@@ -36,6 +36,8 @@ import android.content.Intent
 import de.subpath.jayantic.device.newCallMicrophone
 import de.subpath.jayantic.device.newCallSpeaker
 import de.subpath.jayantic.device.newCallUrlStore
+import de.subpath.jayantic.device.newGatewayUrlStore
+import de.subpath.jayantic.remote.newSwitchingGateway
 import de.subpath.jayantic.remote.CallConfig
 import de.subpath.jayantic.remote.TokenSource
 import de.subpath.jayantic.remote.newCallHttpClient
@@ -47,7 +49,6 @@ import de.subpath.jayantic.remote.GatewayConfig
 import de.subpath.jayantic.remote.HomeGateway
 import de.subpath.jayantic.remote.newGatewayHttpClient
 import de.subpath.jayantic.remote.newHomeGateway
-import de.subpath.jayantic.remote.newUnconfiguredGateway
 import de.subpath.jayantic.voice.Clock
 import de.subpath.jayantic.voice.ObservableTurnLog
 import de.subpath.jayantic.voice.TurnSettings
@@ -91,7 +92,8 @@ class JayanticApp : Application() {
         val auth = newAuth(oidc, newKeystoreLoginStore(this, authLog), clock, authLog)
         // Ask and Call both run on the person's own login (ADR-0034).
         val callTokens = newSessionTokenSource(auth)
-        val gateway = gateway(callTokens)
+        val gatewayUrls = newGatewayUrlStore(this)
+        val gateway = gateway(callTokens, gatewayUrls)
         val turn = newVoiceTurn(
             VoicePorts(
                 backend = gateway.backend,
@@ -124,6 +126,7 @@ class JayanticApp : Application() {
             call = calls,
             systemCalls = newTelecomCalls(this, getString(R.string.app_name), CallLog { Log.i(CALL_LOG_TAG, it) }),
             callUrls = callUrls,
+            gatewayUrls = gatewayUrls,
             auth = auth,
             signInHandoff = oidc,
             scope = scope,
@@ -153,7 +156,7 @@ class JayanticApp : Application() {
     private val callHttp by lazy { newCallHttpClient() }
 
     /** A call to the service at the address chosen now (settings, else local.properties). */
-    private fun newCallNow(tokens: TokenSource, urls: CallUrlStore, environment: CallEnvironment): Call {
+    private fun newCallNow(tokens: TokenSource, urls: UrlStore, environment: CallEnvironment): Call {
         val config = try {
             CallConfig.parse(urls.saved() ?: BuildConfig.CALL_URL, allowCleartext = BuildConfig.DEBUG)
         } catch (e: IllegalArgumentException) {
@@ -161,7 +164,7 @@ class JayanticApp : Application() {
             null
         }
         if (config == null) {
-            Log.w(CALL_LOG_TAG, "call not configured: set jayantic.callUrl in local.properties or in the call settings")
+            Log.w(CALL_LOG_TAG, "call not configured: enter the address in the settings")
             return newFailedCall(EndReason.NOT_CONFIGURED)
         }
         Log.i(CALL_LOG_TAG, "call service: $config")
@@ -180,19 +183,10 @@ class JayanticApp : Application() {
         )
     }
 
-    /** The gateway from local.properties (BuildConfig), or one that says what is missing. */
-    private fun gateway(tokens: TokenSource): HomeGateway {
-        val config = try {
-            GatewayConfig.parse(BuildConfig.GATEWAY_URL)
-        } catch (e: IllegalArgumentException) {
-            Log.e(LOG_TAG, "gateway config is invalid: ${e.message}")
-            return newUnconfiguredGateway("invalid gateway config: ${e.message}")
-        }
-        if (config == null) {
-            Log.w(LOG_TAG, "gateway not configured: set jayantic.gatewayUrl in local.properties")
-            return newUnconfiguredGateway("not configured")
-        }
-        return newHomeGateway(config, tokens, newGatewayHttpClient())
+    /** The gateway at the address chosen in the settings, else the build's (local.properties). */
+    private fun gateway(tokens: TokenSource, urls: UrlStore): HomeGateway {
+        val client by lazy { newGatewayHttpClient() }
+        return newSwitchingGateway({ urls.saved() ?: BuildConfig.GATEWAY_URL }) { newHomeGateway(it, tokens, client) }
     }
 }
 
@@ -203,7 +197,8 @@ class Parts(
     val runner: TurnRunner,
     val call: CallRunner,
     val systemCalls: SystemCalls,
-    val callUrls: CallUrlStore,
+    val callUrls: UrlStore,
+    val gatewayUrls: UrlStore,
     val auth: Auth,
     val signInHandoff: BrowserHandoff,
     /** The application's scope, for work that must outlive a screen (sign-in). */

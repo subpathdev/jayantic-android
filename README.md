@@ -91,12 +91,7 @@ Measurements go to `adb logcat -s JayanticCall` without what was said: time to c
 `ready`, last word to first audio, how long stopping playback took on a barge-in, state changes,
 reconnects.
 
-The service address comes from `jayantic.callUrl` in `local.properties` and can be changed in the
-settings at the bottom of the call screen (saved on the phone; "Use default" goes back):
-
-```properties
-jayantic.callUrl=wss://mcp.subpath.de/voice/v1/call
-```
+The service address is set in the app, under **Settings** (see [Configuration](#configuration)).
 
 Release builds only accept `wss://`. **Debug builds also accept `ws://`** (a debug-only network
 security config), for a development service on the home network. The call sends the Pocket ID access token as the bearer token.
@@ -119,7 +114,7 @@ last words, **Start call** / **Hang up**, **Interrupt**) is what you see when yo
 | Hang up | In the car's in-call view, in the app's car screen or in the phone's notification. |
 | Car session ends | A call started from the car hangs up when the car session ends (the phone left the car). A call started on the phone goes on. |
 | "Ask" and spoken confirmations | **Ask** is disabled while a call runs. A spoken "yes" to a tool that changes something is matched by the call service from the call's own audio, so it works as on the phone. |
-| Network | The call service address is the same as on the phone (`jayantic.callUrl` or the call settings). Over mobile data in the car the phone needs the VPN to the home network. |
+| Network | The call service address is the same as on the phone (set in **Settings**). Over mobile data in the car the phone needs the VPN to the home network. |
 
 If the car cannot start the foreground service (Android refuses it from the background), a toast
 says to start the call on the phone.
@@ -152,23 +147,32 @@ from outside (WireGuard, or the Voice API from ADR-0030).
 
 ## Configuration
 
-The home gateway's address is not in the repo. Put them into `local.properties`
-in the repository root (git-ignored); the build copies them into `BuildConfig`:
+The server addresses are not in the repo and not in a released APK. On the phone, tap **Settings**
+on the main screen:
+
+| Setting | Value |
+| :--- | :--- |
+| Account | Sign in with Pocket ID and sign out. |
+| Home gateway address | The gateway's OpenAI-compatible root (`/v1/...` is appended), HTTPS only: `https://<gateway host>/`. Used by **Ask**. |
+| Call service address | `wss://<call service host>/voice/v1/call` (debug builds also accept `ws://`). Used by **Call**. |
+
+Addresses are saved on the phone and apply to the next question or call. **The login's access token
+is sent to these addresses**, so only enter your own.
+
+For your own builds you can put defaults into `local.properties` in the repository root
+(git-ignored); the build copies them into `BuildConfig`, and **Use default** goes back to them:
 
 ```properties
 jayantic.gatewayUrl=https://<gateway host>/
-jayantic.callUrl=wss://<call service host>/voice/v1/call   # optional, for call mode
+jayantic.callUrl=wss://<call service host>/voice/v1/call
 ```
 
-The URL is the gateway's OpenAI-compatible root (`/v1/...` is appended) and must be HTTPS.
-
-Without the gateway URL the app still builds (CI does) and every turn ends as
-`BACKEND_UNAVAILABLE, error: not configured`. Never commit `local.properties`.
+Without an address every turn ends as `BACKEND_UNAVAILABLE, error: not configured`. Never commit
+`local.properties`.
 
 ## Login (Pocket ID)
 
-Both modes use **your own login**, not a shared key (ADR-0030). Tap **Sign in with Pocket ID** on
-the main screen, confirm your passkey in the browser, and you are back in the app, which now says
+Both modes use **your own login**, not a shared key (ADR-0030). Tap **Settings**, then **Sign in with Pocket ID**,, confirm your passkey in the browser, and you are back in the app, which now says
 "Signed in as <name>". While nobody is signed in, **Ask** and **Call** are disabled with a hint.
 
 | Topic | Behaviour |
@@ -397,8 +401,8 @@ app/src/main/java/de/subpath/jayantic/
              calls (Core-Telecom: route, mute, hold, hang-up) and the saved call address; the
              Keystore-sealed login store; the share intent of the handoff
   phone/     phone transport: MainActivity (Compose), the microphone foreground service of a
-             voice turn, SignInActivity (runs the browser login), and for calls the call screen and
-             the call foreground service
+             voice turn, SignInActivity (runs the browser login), and SettingsActivity (login and addresses), and for calls the call
+             screen and the call foreground service
   car/       Android Auto transport: CarAppService, session, the voice screen and the call
              screen; CarCall starts and ends calls from the car (permissions, the phone's foreground
              service), CarCallView is the plain data the call screen shows

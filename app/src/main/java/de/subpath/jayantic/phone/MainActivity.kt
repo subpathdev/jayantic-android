@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
@@ -33,9 +32,6 @@ import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.R
 import de.subpath.jayantic.Readiness
 import de.subpath.jayantic.auth.SessionState
-import android.widget.Toast
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import de.subpath.jayantic.device.LocalNetwork
 import de.subpath.jayantic.parts
 import de.subpath.jayantic.label
@@ -71,20 +67,8 @@ class MainActivity : ComponentActivity() {
                     status.label(this), results, session, ready, call.active,
                     onStart = ::startSession,
                     onCall = { CallActivity.open(this) },
-                    onSignIn = ::signIn,
-                    onSignOut = { parts.scope.launch { parts.auth.signOut() } },
+                    onSettings = { SettingsActivity.open(this) },
                 )
-            }
-        }
-    }
-
-    /** Runs on the application's scope: the browser round trip must outlive this screen. */
-    private fun signIn() {
-        // Not `this`: the toast may come after this screen is gone.
-        val context = applicationContext
-        parts.scope.launch {
-            parts.auth.signIn(onFailedContext = Dispatchers.Main) {
-                Toast.makeText(context, R.string.sign_in_failed, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -115,16 +99,19 @@ private fun VoiceScreen(
     inCall: Boolean,
     onStart: () -> Unit,
     onCall: () -> Unit,
-    onSignIn: () -> Unit,
-    onSignOut: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            SignInBar(session, onSignIn, onSignOut)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                OutlinedButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
+            }
+            // Why Ask and Call are off; signing in happens in the settings.
+            sessionHint(session)?.let { Text(stringResource(it)) }
             // Ask and Call side by side, each half of the width.
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
                 MicButton(
@@ -154,29 +141,11 @@ private fun VoiceScreen(
     }
 }
 
-/** Who is signed in, a hint when Ask and Call are off, and the sign-in and sign-out buttons. */
-@Composable
-private fun SignInBar(session: SessionState, onSignIn: () -> Unit, onSignOut: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (session) {
-            is SessionState.SignedIn -> {
-                Text(
-                    session.person?.let { stringResource(R.string.signed_in_as, it.name) } ?: stringResource(R.string.signed_in),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                OutlinedButton(onClick = onSignOut) { Text(stringResource(R.string.sign_out)) }
-            }
-            SessionState.SigningIn -> Text(stringResource(R.string.signing_in))
-            SessionState.RefreshFailed -> {
-                Text(stringResource(R.string.sign_in_refresh_failed))
-                Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
-            }
-            is SessionState.SignedOut -> {
-                Text(stringResource(if (session.expired) R.string.sign_in_expired else R.string.sign_in_needed))
-                Button(onClick = onSignIn) { Text(stringResource(R.string.sign_in)) }
-            }
-        }
-    }
+private fun sessionHint(session: SessionState): Int? = when (session) {
+    is SessionState.SignedIn -> null
+    SessionState.SigningIn -> R.string.signing_in
+    SessionState.RefreshFailed -> R.string.sign_in_refresh_failed
+    is SessionState.SignedOut -> if (session.expired) R.string.sign_in_expired else R.string.sign_in_needed
 }
 
 /** What was said and answered (on the phone only), and the measurements. */
