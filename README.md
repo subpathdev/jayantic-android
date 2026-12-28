@@ -64,6 +64,12 @@ step after it, so a turn still runs through the home model first.
   Pixel 7 on 2026-12-27.
 - If no activity of the Claude app takes the text, a toast says the app is missing.
 
+## Light and dark
+
+The phone screens follow the system's theme; there is no choice in the app. That covers the screens,
+the status and navigation bars, the splash screen and the window seen on the way back from the
+sign-in. The hang-up button is the same red in both. The car screens are drawn by Android Auto.
+
 ## Call mode
 
 Tap **Call** next to **Ask** on the main screen, then **Start call**. A call is one WebSocket to the
@@ -410,9 +416,9 @@ app/src/main/java/de/subpath/jayantic/
              the echo-cancelled microphone, the speaker with played-time ledger, the telecom
              calls (Core-Telecom: route, mute, hold, hang-up) and the saved call address; the
              Keystore-sealed login store; the share intent of the handoff
-  phone/     phone transport: MainActivity (Compose), the microphone foreground service of a
-             voice turn, SignInActivity (runs the browser login), and SettingsActivity (login and addresses), and for calls the call
-             screen and the call foreground service
+  phone/     phone transport: MainActivity (Compose), the light/dark theme, the microphone foreground
+             service of a voice turn, SignInActivity (runs the browser login), SettingsActivity (login
+             and addresses), and for calls the call screen and the call foreground service
   car/       Android Auto transport: CarAppService, session, the voice screen and the call
              screen; CarCall starts and ends calls from the car (permissions, the phone's foreground
              service), CarCallView is the plain data the call screen shows

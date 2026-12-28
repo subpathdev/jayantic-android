@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -129,8 +130,8 @@ private fun CallScreen(
                     modifier = Modifier.size(140.dp),
                     colors = if (inCall) {
                         IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError,
+                            containerColor = HANG_UP_RED,
+                            contentColor = Color.White,
                         )
                     } else {
                         IconButtonDefaults.filledIconButtonColors()
@@ -159,6 +160,9 @@ private fun CallScreen(
         }
     }
 }
+
+/** The same red in the light and the dark theme: the dark scheme's error colour is a pale pink. */
+private val HANG_UP_RED = Color(0xFFB3261E)
 
 /** Ticks once a second while the call runs; keeps the last value when it ended. */
 @Composable
