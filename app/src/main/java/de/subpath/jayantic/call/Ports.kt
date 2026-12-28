@@ -77,16 +77,22 @@ interface CallSpeakerOutput : AutoCloseable {
     fun stop(): Duration
 }
 
-/** The audio of a call, when it is not the phone's own (the car, say): microphone, speaker and the audio state around them. */
-class CallAudio(
-    val microphone: CallMicrophone,
-    val speaker: CallSpeaker,
-    val environment: CallEnvironment,
-)
+/**
+ * The platform's telephone system. Every call is one of its calls, so that the car, a headset or a
+ * watch can show it and hang it up, and the platform routes its audio.
+ */
+interface SystemCalls {
+    /**
+     * Adds a call, runs [inCall] in it with the call's audio state and ends the call when [inCall]
+     * returns. [onHangUp] is called when the user hangs up outside the app. Throws
+     * [CallAudioException] if the platform refuses the call.
+     */
+    suspend fun place(onHangUp: () -> Unit, inCall: suspend (CallEnvironment) -> Unit)
+}
 
-/** The phone's audio state: mode, focus, route, calls and the network. */
+/** The audio state around one call: where the sound goes, hold, mute and the network. */
 interface CallEnvironment {
-    /** Takes the audio (communication mode, focus, a communication device). Throws [CallAudioException]. */
+    /** Throws [CallAudioException]. */
     fun enter(): EnvironmentSession
 }
 
@@ -98,22 +104,16 @@ interface EnvironmentSession : AutoCloseable {
 }
 
 sealed interface EnvironmentEvent {
-    /** Another app has the audio for a moment (a ringing phone, a navigation prompt). */
-    data object FocusLostForNow : EnvironmentEvent
+    /**
+     * The platform put the call on hold: another call was answered. The call ends then, because
+     * Android does not take it off hold again when the other call is over.
+     */
+    data object Held : EnvironmentEvent
 
-    /** The audio is ours again. */
-    data object FocusGained : EnvironmentEvent
+    /** The user muted or unmuted the microphone (the car's or headset's button). */
+    class Muted(val muted: Boolean) : EnvironmentEvent
 
-    /** Another app took the audio for good. */
-    data object FocusLost : EnvironmentEvent
-
-    /** The phone is ringing. */
-    data object PhoneRinging : EnvironmentEvent
-
-    /** A phone call is running. */
-    data object PhoneCallActive : EnvironmentEvent
-
-    /** A headset was plugged in or out, or Bluetooth connected or went away. */
+    /** The platform moved the audio: a headset or the car connected or went away. */
     class RouteChanged(val route: Route) : EnvironmentEvent
 
     /** The device is on another network (or has one again): a dead connection won't recover by itself. */

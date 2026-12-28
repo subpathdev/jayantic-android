@@ -61,7 +61,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     private var connected = false
     private var ended = false
     private var hangingUp = false
-    private var paused = false
+    private var muted = false
     private var bargeAllowed = true
     private var startedAt: Instant? = null
     private var begun: Instant? = null
@@ -96,7 +96,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
 
     fun status() = CallStatus(
         state = state, startedAt = startedAt, transcript = transcript, reply = reply,
-        notice = if (paused) Notice.PAUSED else notice, reconnectAttempt = attempt,
+        notice = notice, reconnectAttempt = attempt,
         route = route, processing = processing, firstAudio = firstAudio, ended = endReason,
     )
 
@@ -134,24 +134,26 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     // --- microphone: endpointing and barge-in ---
 
     private fun mic(input: Input.Mic): List<Effect> {
-        if (!connected || paused) return emptyList()
+        if (!connected) return emptyList()
+        // Muted is silence, not a stop: a running utterance ends by itself.
+        val frame = if (muted) ShortArray(input.frame.size) else input.frame
         val busy = serverState == ServiceState.THINKING || serverState == ServiceState.SPEAKING ||
             awaitingAnswer || input.speakerBusy
         // Without echo cancellation and without a headset the assistant would hear itself:
         // half duplex, the microphone is ignored while it speaks.
         if (busy && !bargeAllowed && !detector.inSpeech) return emptyList()
         detector.bargeIn(busy)
-        return when (val d = detector.feed(input.frame)) {
+        return when (val d = detector.feed(frame)) {
             Detection.Silence -> emptyList()
             is Detection.Started -> speechStarted(d.frames, busy, input.now)
-            Detection.Speech -> listOf(Effect.SendAudio(listOf(input.frame)))
+            Detection.Speech -> listOf(Effect.SendAudio(listOf(frame)))
             is Detection.Ended -> {
                 awaitingCancel = false
                 awaitingAnswer = true
                 voiceEnd = input.now.minus(d.quiet)
                 state = CallState.THINKING
                 listOf(
-                    Effect.SendAudio(listOf(input.frame)),
+                    Effect.SendAudio(listOf(frame)),
                     Effect.Send(ClientMessage.SpeechEnd(atMs(input.now), d.quiet)),
                 )
             }
@@ -206,7 +208,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
         is ServerEvent.State -> {
             serverState = event.state
             if (event.state == ServiceState.LISTENING) awaitingAnswer = false
-            if (!paused) mapState(event.state)?.let { state = it }
+            mapState(event.state)?.let { state = it }
             emptyList()
         }
         is ServerEvent.Transcript -> if (awaitingCancel) emptyList() else {
@@ -217,7 +219,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             emptyList()
         }
         is ServerEvent.ReplyText -> {
-            if (discarded(event.turn) || paused || awaitingCancel) {
+            if (discarded(event.turn) || awaitingCancel) {
                 emptyList()
             } else {
                 reply = if (event.sentence == 0 || reply == null) event.text else "$reply ${event.text}"
@@ -295,7 +297,7 @@ internal class CallMachine(private val settings: CallSettings, private val detec
     }
 
     private fun audioFrame(event: ServerEvent.Audio, now: Instant): List<Effect> {
-        if (discarded(event.turn) || paused || awaitingCancel) return emptyList()
+        if (discarded(event.turn) || awaitingCancel) return emptyList()
         answerTurn = maxOf(answerTurn ?: event.turn, event.turn)
         val out = mutableListOf<Effect>()
         voiceEnd?.let {
@@ -393,16 +395,14 @@ internal class CallMachine(private val settings: CallSettings, private val detec
         return out
     }
 
-    // --- phone calls, audio focus, route and network ---
+    // --- hold, mute, route and network ---
 
     private fun environment(event: EnvironmentEvent, now: Instant): List<Effect> = when (event) {
-        EnvironmentEvent.FocusLostForNow, EnvironmentEvent.PhoneRinging -> pause()
-        EnvironmentEvent.FocusGained -> {
-            paused = false
-            emptyList()
+        EnvironmentEvent.Held -> finish(EndReason.PHONE_CALL)
+        is EnvironmentEvent.Muted -> {
+            muted = event.muted
+            listOf(Effect.Log("muted=${event.muted}"))
         }
-        EnvironmentEvent.FocusLost -> finish(EndReason.FOCUS_LOST)
-        EnvironmentEvent.PhoneCallActive -> finish(EndReason.PHONE_CALL)
         is EnvironmentEvent.RouteChanged -> audio(Input.Audio(null, event.route))
         EnvironmentEvent.NetworkChanged ->
             if (state == CallState.RECONNECTING) {
@@ -411,22 +411,6 @@ internal class CallMachine(private val settings: CallSettings, private val detec
             } else {
                 emptyList()
             }
-    }
-
-    /** Another app has the audio: stop what plays, drop a running utterance, ignore the microphone. */
-    private fun pause(): List<Effect> {
-        if (paused) return emptyList()
-        paused = true
-        val out = mutableListOf<Effect>()
-        val turn = answerTurn
-        out += Effect.Barge(turn)
-        turn?.let { discardUpTo = maxOf(discardUpTo ?: it, it) }
-        answerTurn = null
-        if (detector.inSpeech) {
-            detector.reset()
-            out += Effect.Send(ClientMessage.SpeechCancel)
-        }
-        return out
     }
 
     private companion object {

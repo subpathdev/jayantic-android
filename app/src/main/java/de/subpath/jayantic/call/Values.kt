@@ -126,11 +126,13 @@ enum class EndReason {
     MICROPHONE_FAILED,
     SPEAKER_FAILED,
 
-    /** Another app took the audio for good. */
-    FOCUS_LOST,
+    /** The platform did not allow the call. */
+    CALL_REFUSED,
 
-    /** A phone call began. */
+    /** Another phone call was answered. */
     PHONE_CALL,
+
+
     NOT_CONFIGURED,
 }
 
@@ -162,14 +164,7 @@ enum class Route(val headset: Boolean) {
     EARPIECE(false),
     SPEAKERPHONE(false),
 
-    /**
-     * The car's speakers and microphone (Android Auto). The head unit owns this path and its echo
-     * cancellation, so the route is not a headset by itself; the microphone reports whether it
-     * cancels echo.
-     */
-    CAR(false),
-
-    /** No communication device could be chosen; the system default is used. */
+    /** The platform has not said where the audio goes. */
     DEFAULT(false),
 }
 

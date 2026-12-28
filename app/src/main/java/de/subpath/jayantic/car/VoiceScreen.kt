@@ -62,20 +62,24 @@ internal class VoiceScreen(carContext: CarContext, private val call: CarCall) : 
             )
         }
         val status = parts.turn.status.value.label(carContext)
-        pane.addAction(
-            Action.Builder()
-                .setTitle(status ?: carContext.getString(R.string.ask))
-                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build())
-                .setFlags(Action.FLAG_PRIMARY)
-                .setOnClickListener(::start)
-                .setEnabled(parts.ready.value.ask && status == null && !call.status.value.active)
-                .build(),
-        )
+        // One tap starts the call: nothing else to do on the phone or the car screen.
         pane.addAction(
             Action.Builder()
                 .setTitle(carContext.getString(R.string.call))
                 .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_call)).build())
-                .setOnClickListener { screenManager.push(CallScreen(carContext, call)) }
+                .setFlags(Action.FLAG_PRIMARY)
+                .setOnClickListener {
+                    if (!call.status.value.active) call.start()
+                    screenManager.push(CallScreen(carContext, call))
+                }
+                .build(),
+        )
+        pane.addAction(
+            Action.Builder()
+                .setTitle(status ?: carContext.getString(R.string.ask))
+                .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_mic)).build())
+                .setOnClickListener(::start)
+                .setEnabled(parts.ready.value.ask && status == null && !call.status.value.active)
                 .build(),
         )
         val header = Header.Builder()

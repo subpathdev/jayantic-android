@@ -21,7 +21,6 @@
     <string name="call_hang_up">Hang up</string>
     <string name="call_back">Back</string>
     <string name="channel_call">Calls</string>
-    <string name="notification_call">Jayantic call</string>
     <string name="call_state_idle">Not in a call</string>
     <string name="call_state_connecting">Connecting…</string>
     <string name="call_state_listening">Listening…</string>
@@ -40,14 +39,12 @@
     <string name="route_earpiece">earpiece</string>
     <string name="route_speakerphone">speaker</string>
     <string name="route_default">default output</string>
-    <string name="route_car">car</string>
     <string name="call_interrupt">Interrupt</string>
     <string name="car_call_not_started">The call could not be started from the car. Start it on the phone.</string>
     <string name="car_call_needs_permission">Allow the microphone on the phone.</string>
     <string name="call_first_audio">Last answer: first audio %1$d ms after your last word</string>
     <string name="notice_session_restarted">The service lost the call and started a new one; it doesn\'t remember what you said before.</string>
     <string name="notice_answer_failed">The last answer failed. Please ask again.</string>
-    <string name="notice_paused">Paused: another app has the audio.</string>
     <string name="end_user">Call ended.</string>
     <string name="end_max_duration">The call reached its maximum length.</string>
     <string name="end_idle">The call ended after two minutes of silence.</string>
@@ -62,7 +59,7 @@
     <string name="end_connection_lost">The connection was lost and did not come back within a minute.</string>
     <string name="end_microphone_failed">The microphone failed.</string>
     <string name="end_speaker_failed">The audio output failed.</string>
-    <string name="end_focus_lost">Another app took the audio; the call ended.</string>
+    <string name="end_call_refused">Android did not allow the call. Is another call running?</string>
     <string name="end_phone_call">A phone call began; the call ended.</string>
     <string name="end_not_configured">No call service address. Set it below or in local.properties (jayantic.callUrl).</string>
     <string name="call_settings">Call service address</string>

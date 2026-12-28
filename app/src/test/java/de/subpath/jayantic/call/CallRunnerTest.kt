@@ -45,14 +45,12 @@ private class NoAudio : CallMicrophone, CallSpeaker, CallEnvironment {
 @OptIn(ExperimentalCoroutinesApi::class)
 class CallRunnerTest {
     private val none = NoAudio()
-    private val car = CallAudio(none, none, none)
-
     private class Rig(scope: TestScope) {
-        val audios = mutableListOf<CallAudio?>()
+        val environments = mutableListOf<CallEnvironment>()
         val calls = mutableListOf<RecordingCall>()
         val runner = newCallRunner(
-            { audio ->
-                audios += audio
+            { environment ->
+                environments += environment
                 RecordingCall().also { calls += it }
             },
             scope.backgroundScope,
@@ -60,40 +58,12 @@ class CallRunnerTest {
     }
 
     @Test
-    fun `a call uses the phone's audio unless the car set its own`() = runTest {
+    fun `a call gets the environment it was started in, and only one runs at a time`() = runTest {
         val r = Rig(this)
-        r.runner.start {}
+        assertNotNull(r.runner.start(none) {})
         runCurrent()
-        assertNull(r.audios.single())
-    }
-
-    @Test
-    fun `the audio set for the next call is used once`() = runTest {
-        val r = Rig(this)
-        val car = car
-        r.runner.useAudio(car)
-        r.runner.start {}
-        runCurrent()
-        assertSame(car, r.audios.single())
-        r.calls.single().finish.complete(EndReason.USER)
-        runCurrent()
-        r.runner.start {}
-        runCurrent()
-        assertNull(r.audios.last())
-    }
-
-    @Test
-    fun `audio set while a call runs is dropped, not kept for the next call`() = runTest {
-        val r = Rig(this)
-        r.runner.start {}
-        runCurrent()
-        r.runner.useAudio(car)
-        assertNull(r.runner.start {})
-        r.calls.single().finish.complete(EndReason.USER)
-        runCurrent()
-        r.runner.start {}
-        runCurrent()
-        assertNull(r.audios.last())
+        assertNull(r.runner.start(NoAudio()) {})
+        assertSame(none, r.environments.single())
     }
 
     @Test
@@ -113,7 +83,7 @@ class CallRunnerTest {
             takeMicrophone = { released.await() },
         )
 
-        runner.start {}
+        runner.start(none) {}
         runCurrent()
         assertFalse(ran)
 
@@ -125,7 +95,7 @@ class CallRunnerTest {
     @Test
     fun `hang up and interrupt reach the running call`() = runTest {
         val r = Rig(this)
-        assertNotNull(r.runner.start {})
+        assertNotNull(r.runner.start(none) {})
         runCurrent()
         r.runner.interrupt()
         r.runner.hangUp()

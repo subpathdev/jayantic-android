@@ -198,8 +198,8 @@ class CallMachineTest {
     }
 
     @Test
-    fun `the car with echo cancellation allows barge-in`() {
-        machine.handle(Input.Audio(SignalProcessing(echoCancellation = true, noiseSuppression = true), Route.CAR))
+    fun `the loudspeaker with echo cancellation allows barge-in`() {
+        machine.handle(Input.Audio(SignalProcessing(echoCancellation = true, noiseSuppression = true), Route.SPEAKERPHONE))
         machine.handle(Input.Begin(now()))
         server(ready())
         server(ServerEvent.State(ServiceState.SPEAKING))
@@ -207,8 +207,8 @@ class CallMachineTest {
     }
 
     @Test
-    fun `the car is not a headset, so without echo cancellation it falls back to half duplex`() {
-        machine.handle(Input.Audio(SignalProcessing(false, false), Route.CAR))
+    fun `the loudspeaker without echo cancellation falls back to half duplex`() {
+        machine.handle(Input.Audio(SignalProcessing(false, false), Route.SPEAKERPHONE))
         machine.handle(Input.Begin(now()))
         server(ready())
         server(ServerEvent.State(ServiceState.SPEAKING))
@@ -411,32 +411,23 @@ class CallMachineTest {
         assertTrue(machine.handle(Input.HangUp).isEmpty())
     }
 
-    // --- phone, focus, route ---
+    // --- hold, mute, route ---
 
     @Test
-    fun `a ringing phone pauses the call, stops playback and ignores the microphone`() {
+    fun `a call put on hold by another call ends and stops playback`() {
         speaking()
-        val fx = machine.handle(Input.Environment(EnvironmentEvent.PhoneRinging, now()))
-        assertEquals(turn(1), (fx.first() as Effect.Barge).turn)
-        assertEquals(Notice.PAUSED, machine.status().notice)
-        assertTrue(mic(Frames.loud(30)).isEmpty())
-        assertTrue(server(ServerEvent.Audio(turn(1), 1, ShortArray(10))).isEmpty())
-        machine.handle(Input.Environment(EnvironmentEvent.FocusGained, now()))
-        assertNull(machine.status().notice)
-        assertTrue(mic(Frames.quiet(20) + Frames.loud(12), busy = true).any { it is Effect.Send })
+        val fx = machine.handle(Input.Environment(EnvironmentEvent.Held, now()))
+        assertTrue(fx.any { it is Effect.Barge })
+        assertEquals(EndReason.PHONE_CALL, fx.all<Effect.Finish>().single().reason)
     }
 
     @Test
-    fun `a running phone call or a lost focus ends the call`() {
-        for ((event, reason) in listOf(
-            EnvironmentEvent.PhoneCallActive to EndReason.PHONE_CALL,
-            EnvironmentEvent.FocusLost to EndReason.FOCUS_LOST,
-        )) {
-            val m = CallMachine(settings, newSpeechDetector())
-            m.handle(Input.Begin(now()))
-            val fx = m.handle(Input.Environment(event, now()))
-            assertEquals(reason, fx.all<Effect.Finish>().single().reason)
-        }
+    fun `a muted microphone is heard as silence, unmuted again it is heard`() {
+        connect()
+        machine.handle(Input.Environment(EnvironmentEvent.Muted(true), now()))
+        assertTrue(mic(Frames.loud(30)).isEmpty())
+        machine.handle(Input.Environment(EnvironmentEvent.Muted(false), now()))
+        assertTrue(mic(Frames.loud(12)).any { it is Effect.Send })
     }
 
     @Test

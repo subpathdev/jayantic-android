@@ -42,8 +42,8 @@ class CarCallViewTest {
 
     @Test
     fun `notice and ending are passed on`() {
-        val v = view(CallState.ENDED) { it.copy(notice = Notice.PAUSED, ended = EndReason.CONNECTION_LOST) }
-        assertEquals(Notice.PAUSED, v.notice)
+        val v = view(CallState.ENDED) { it.copy(notice = Notice.ANSWER_FAILED, ended = EndReason.CONNECTION_LOST) }
+        assertEquals(Notice.ANSWER_FAILED, v.notice)
         assertEquals(EndReason.CONNECTION_LOST, v.ended)
         assertNull(view(CallState.LISTENING).transcript)
     }

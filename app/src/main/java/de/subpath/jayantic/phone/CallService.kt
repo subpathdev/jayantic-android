@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Person
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,8 @@ import android.os.IBinder
 import android.util.Log
 import de.subpath.jayantic.CALL_LOG_TAG
 import de.subpath.jayantic.R
+import de.subpath.jayantic.call.CallAudioException
+import de.subpath.jayantic.call.CallEnvironment
 import de.subpath.jayantic.call.CallState
 import de.subpath.jayantic.parts
 import kotlinx.coroutines.CoroutineScope
@@ -19,14 +22,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * Holds a call as a microphone foreground service, so it keeps going with the screen off and the
- * app in the background. The call itself runs in the app's [de.subpath.jayantic.call.CallRunner];
- * the service lives as long as it, shows its state in the notification and offers "hang up".
+ * Holds a call as a foreground service (phone call and microphone), so it keeps going with the
+ * screen off and the app in the background. The service adds the call to Android's telecom
+ * ([SystemCalls][de.subpath.jayantic.call.SystemCalls]), runs it in the app's
+ * [CallRunner][de.subpath.jayantic.call.CallRunner] and lives as long as both. The notification is
+ * a call notification with "Hang up".
  */
 class CallService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -37,30 +43,45 @@ class CallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_HANG_UP) {
             parts.call.hangUp()
-            if (call?.isActive != true) stopSelf() // started by the action alone: nothing to hold
+            if (!parts.call.status.value.active) {
+                call?.cancel() // still being added to telecom
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification(getString(R.string.call_state_connecting)), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        foreground(notification(getString(R.string.call_state_connecting)))
         if (call?.isActive == true) return START_NOT_STICKY // a second start must not touch the running call
-        val started = parts.call.start { reason -> Log.i(CALL_LOG_TAG, "call ended: $reason") }
-        if (started == null) {
-            // The runner still has a call that this service doesn't know (it was restarted): follow it.
-            call = scope.launch { follow() }
-        } else {
-            call = started
-            scope.launch { follow() }
-            started.invokeOnCompletion { stopSelf() }
+        call = scope.launch {
+            try {
+                parts.systemCalls.place(onHangUp = { parts.call.hangUp() }, inCall = ::run)
+            } catch (e: CallAudioException) {
+                Log.w(CALL_LOG_TAG, "${e.message}")
+                // Run it into the refusal, so every screen shows why there is no call.
+                run(refused(e))
+            }
+            stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    private suspend fun run(environment: CallEnvironment) {
+        val running = parts.call.start(environment) { Log.i(CALL_LOG_TAG, "call ended: $it") } ?: return
+        coroutineScope {
+            val notifying = launch { follow() }
+            running.join()
+            notifying.cancel()
+        }
+    }
+
+    private fun refused(e: CallAudioException) = object : CallEnvironment {
+        override fun enter(): Nothing = throw e
     }
 
     /** Keeps the notification's text in step with the call. */
     private suspend fun follow() {
         val manager = getSystemService(NotificationManager::class.java)
         parts.call.status.map { it.state }.distinctUntilChanged().collect { state ->
-            if (state == CallState.ENDED) {
-                stopSelf()
-            } else if (state != CallState.IDLE) {
+            if (state != CallState.IDLE && state != CallState.ENDED) {
                 manager.notify(NOTIFICATION_ID, notification(state.label(this@CallService)))
             }
         }
@@ -70,6 +91,21 @@ class CallService : Service() {
         parts.call.hangUp()
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun foreground(notification: Notification) {
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+            )
+        } catch (e: SecurityException) {
+            // The microphone type is refused to an app in the background (a start from the car);
+            // telecom gives a call's app the microphone itself.
+            Log.i(CALL_LOG_TAG, "foreground without the microphone type: ${e.javaClass.simpleName}")
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+        }
     }
 
     private fun notification(text: String): Notification {
@@ -87,7 +123,12 @@ class CallService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_call)
-            .setContentTitle(getString(R.string.notification_call))
+            .setStyle(
+                Notification.CallStyle.forOngoingCall(
+                    Person.Builder().setName(getString(R.string.app_name)).setImportant(true).build(),
+                    hangUp,
+                ),
+            )
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -95,7 +136,7 @@ class CallService : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setUsesChronometer(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.call_hang_up), hangUp).build())
+            .setCategory(Notification.CATEGORY_CALL)
             .build()
     }
 

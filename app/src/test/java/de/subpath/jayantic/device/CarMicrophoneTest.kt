@@ -4,7 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class CarCallMicrophoneTest {
+class CarMicrophoneTest {
     @Test
     fun `16-bit little-endian PCM becomes samples, signed`() {
         val bytes = byteArrayOf(0x01, 0x00, 0xff.toByte(), 0xff.toByte(), 0x00, 0x80.toByte(), 0xff.toByte(), 0x7f)

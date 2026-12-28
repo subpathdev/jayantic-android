@@ -19,7 +19,6 @@
     <string name="call_hang_up">Auflegen</string>
     <string name="call_back">Zurück</string>
     <string name="channel_call">Anrufe</string>
-    <string name="notification_call">Jayantic-Anruf</string>
     <string name="call_state_idle">Nicht im Gespräch</string>
     <string name="call_state_connecting">Verbinde…</string>
     <string name="call_state_listening">Ich höre…</string>
@@ -38,14 +37,12 @@
     <string name="route_earpiece">Hörmuschel</string>
     <string name="route_speakerphone">Lautsprecher</string>
     <string name="route_default">Standardausgabe</string>
-    <string name="route_car">Auto</string>
     <string name="call_interrupt">Unterbrechen</string>
     <string name="car_call_not_started">Der Anruf konnte nicht vom Auto aus gestartet werden. Starte ihn am Handy.</string>
     <string name="car_call_needs_permission">Erlaube das Mikrofon auf dem Handy.</string>
     <string name="call_first_audio">Letzte Antwort: erster Ton %1$d ms nach deinem letzten Wort</string>
     <string name="notice_session_restarted">Der Dienst hat das Gespräch verloren und neu begonnen; er weiß nicht mehr, was du vorher gesagt hast.</string>
     <string name="notice_answer_failed">Die letzte Antwort ist fehlgeschlagen. Frag bitte noch einmal.</string>
-    <string name="notice_paused">Pausiert: Eine andere App hat den Ton.</string>
     <string name="end_user">Anruf beendet.</string>
     <string name="end_max_duration">Der Anruf hat die Höchstdauer erreicht.</string>
     <string name="end_idle">Der Anruf wurde nach zwei Minuten Stille beendet.</string>
@@ -60,7 +57,7 @@
     <string name="end_connection_lost">Die Verbindung ist weg und kam innerhalb einer Minute nicht zurück.</string>
     <string name="end_microphone_failed">Das Mikrofon ist ausgefallen.</string>
     <string name="end_speaker_failed">Die Tonausgabe ist ausgefallen.</string>
-    <string name="end_focus_lost">Eine andere App hat den Ton übernommen; der Anruf wurde beendet.</string>
+    <string name="end_call_refused">Android hat den Anruf nicht zugelassen. Läuft ein anderer Anruf?</string>
     <string name="end_phone_call">Ein Telefonanruf hat begonnen; der Anruf wurde beendet.</string>
     <string name="end_not_configured">Keine Adresse für den Anrufdienst. Unten eintragen oder in local.properties (jayantic.callUrl).</string>
     <string name="call_settings">Adresse des Anrufdienstes</string>
