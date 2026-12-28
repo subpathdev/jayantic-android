@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.subpath.jayantic.BuildConfig
 import de.subpath.jayantic.R
+import de.subpath.jayantic.auth.AuthConfig
 import de.subpath.jayantic.auth.SessionState
 import de.subpath.jayantic.device.UrlStore
 import de.subpath.jayantic.parts
@@ -61,6 +62,11 @@ class SettingsActivity : ComponentActivity() {
                             OutlinedButton(onClick = ::finish) { Text(stringResource(R.string.call_back)) }
                         }
                         Account(session, ::signIn) { parts.scope.launch { parts.auth.signOut() } }
+                        LoginSetting(
+                            current = parts.providers.load(),
+                            enabled = session !is SessionState.SigningIn,
+                            onChange = ::changeProvider,
+                        )
                         HorizontalDivider()
                         AddressSetting(
                             title = R.string.gateway_settings,
@@ -94,6 +100,16 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    /** Signs out first, then saves: see [de.subpath.jayantic.auth.SwitchableAuth.changeProvider]. Null is the default. */
+    private fun changeProvider(config: AuthConfig?) {
+        val providers = parts.providers
+        if ((config ?: AuthConfig.jayantic()).sameAs(providers.load())) {
+            providers.save(config)
+            return
+        }
+        parts.scope.launch { parts.auth.changeProvider { providers.save(config) } }
+    }
+
     companion object {
         fun open(context: Context) {
             context.startActivity(Intent(context, SettingsActivity::class.java))
@@ -124,6 +140,53 @@ private fun Account(session: SessionState, onSignIn: () -> Unit, onSignOut: () -
             }
         }
     }
+}
+
+/** The provider to sign in with: what a self-hosted OpenID provider hands out for a public client. */
+@Composable
+private fun LoginSetting(current: AuthConfig, enabled: Boolean, onChange: (AuthConfig?) -> Unit) {
+    var issuer by rememberSaveable { mutableStateOf(current.issuer.toString()) }
+    var clientId by rememberSaveable { mutableStateOf(current.clientId.toString()) }
+    var resource by rememberSaveable { mutableStateOf(current.resource.toString()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val invalid = stringResource(R.string.login_invalid, "")
+    val done = stringResource(R.string.login_saved)
+    Text(stringResource(R.string.login_settings), style = MaterialTheme.typography.titleMedium)
+    for ((label, value, set) in listOf(
+        Triple(R.string.login_issuer, issuer) { text: String -> issuer = text },
+        Triple(R.string.login_client_id, clientId) { text: String -> clientId = text },
+        Triple(R.string.login_resource, resource) { text: String -> resource = text },
+    )) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { set(it); message = null },
+            label = { Text(stringResource(label)) },
+            singleLine = true,
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Text(stringResource(R.string.login_redirect, current.redirect.toString()), style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = enabled, onClick = {
+            message = try {
+                onChange(AuthConfig.of(issuer, clientId, resource))
+                done
+            } catch (e: IllegalArgumentException) {
+                invalid + e.message
+            }
+        }) { Text(stringResource(R.string.url_save)) }
+        OutlinedButton(enabled = enabled, onClick = {
+            val default = AuthConfig.jayantic()
+            issuer = default.issuer.toString()
+            clientId = default.clientId.toString()
+            resource = default.resource.toString()
+            onChange(null)
+            message = done
+        }) { Text(stringResource(R.string.url_default)) }
+    }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
 /**

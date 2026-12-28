@@ -66,7 +66,7 @@
     <string name="url_default">Standard verwenden</string>
     <string name="url_invalid">Keine gültige Adresse: %1$s</string>
     <string name="call_url_saved">Gespeichert. Gilt ab dem nächsten Anruf.</string>
-    <string name="sign_in">Mit Pocket ID anmelden</string>
+    <string name="sign_in">Anmelden</string>
     <string name="sign_out">Abmelden</string>
     <string name="signed_in_as">Angemeldet als %1$s</string>
     <string name="signed_in">Angemeldet</string>
@@ -80,4 +80,11 @@
     <string name="settings">Einstellungen</string>
     <string name="gateway_settings">Adresse des Heim-Gateways</string>
     <string name="gateway_url_saved">Gespeichert. Gilt ab der nächsten Frage.</string>
+    <string name="login_settings">Anmeldedienst</string>
+    <string name="login_issuer">Adresse des Anbieters (Issuer)</string>
+    <string name="login_client_id">Client-ID</string>
+    <string name="login_resource">API, für die die Anmeldung gilt (Resource)</string>
+    <string name="login_redirect">Diese Redirect-Adresse beim Anbieter eintragen: %1$s</string>
+    <string name="login_invalid">Ungültig: %1$s</string>
+    <string name="login_saved">Gespeichert. Eine Änderung meldet dich ab.</string>
 </resources>

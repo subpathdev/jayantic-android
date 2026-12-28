@@ -5,7 +5,9 @@ import android.content.Context
 import android.util.Log
 import de.subpath.jayantic.auth.Auth
 import de.subpath.jayantic.auth.AuthClock
-import de.subpath.jayantic.auth.AuthConfig
+import de.subpath.jayantic.auth.ProviderStore
+import de.subpath.jayantic.auth.SwitchableAuth
+import de.subpath.jayantic.device.newProviderStore
 import de.subpath.jayantic.auth.AuthLog
 import de.subpath.jayantic.auth.newAuth
 import de.subpath.jayantic.call.Call
@@ -85,8 +87,9 @@ class JayanticApp : Application() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val authLog = AuthLog { Log.i(AUTH_LOG_TAG, it) }
         val clock = AuthClock { Instant.now() }
+        val providers = newProviderStore(this)
         val oidc = newAppAuthOidc(
-            this, AuthConfig.jayantic(), clock, authLog,
+            this, providers::load, clock, authLog,
             showSignIn = { startActivity(Intent(this, SignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
         )
         val auth = newAuth(oidc, newKeystoreLoginStore(this, authLog), clock, authLog)
@@ -128,6 +131,7 @@ class JayanticApp : Application() {
             callUrls = callUrls,
             gatewayUrls = gatewayUrls,
             auth = auth,
+            providers = providers,
             signInHandoff = oidc,
             scope = scope,
             ready = auth.state.map(Readiness::of)
@@ -199,7 +203,8 @@ class Parts(
     val systemCalls: SystemCalls,
     val callUrls: UrlStore,
     val gatewayUrls: UrlStore,
-    val auth: Auth,
+    val auth: SwitchableAuth,
+    val providers: ProviderStore,
     val signInHandoff: BrowserHandoff,
     /** The application's scope, for work that must outlive a screen (sign-in). */
     val scope: CoroutineScope,

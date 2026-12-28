@@ -152,7 +152,8 @@ on the main screen:
 
 | Setting | Value |
 | :--- | :--- |
-| Account | Sign in with Pocket ID and sign out. |
+| Account | Sign in and sign out. |
+| Login provider | Issuer address, client ID and resource (the API the token is for) of an OpenID provider with a public client. Defaults to Jayantic's Pocket ID client. The provider must allow the redirect `de.subpath.jayantic:/oauth2redirect` and `offline_access`. A change signs you out. |
 | Home gateway address | The gateway's OpenAI-compatible root (`/v1/...` is appended), HTTPS only: `https://<gateway host>/`. Used by **Ask**. |
 | Call service address | `wss://<call service host>/voice/v1/call` (debug builds also accept `ws://`). Used by **Call**. |
 
@@ -172,7 +173,7 @@ Without an address every turn ends as `BACKEND_UNAVAILABLE, error: not configure
 
 ## Login (Pocket ID)
 
-Both modes use **your own login**, not a shared key (ADR-0030). Tap **Settings**, then **Sign in with Pocket ID**,, confirm your passkey in the browser, and you are back in the app, which now says
+Both modes use **your own login**, not a shared key (ADR-0030). Tap **Settings**, then **Sign in**,, confirm your passkey in the browser, and you are back in the app, which now says
 "Signed in as <name>". While nobody is signed in, **Ask** and **Call** are disabled with a hint.
 
 | Topic | Behaviour |

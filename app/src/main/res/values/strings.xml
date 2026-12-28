@@ -68,7 +68,7 @@
     <string name="url_default">Use default</string>
     <string name="url_invalid">Not a valid address: %1$s</string>
     <string name="call_url_saved">Saved. It applies to the next call.</string>
-    <string name="sign_in">Sign in with Pocket ID</string>
+    <string name="sign_in">Sign in</string>
     <string name="sign_out">Sign out</string>
     <string name="signed_in_as">Signed in as %1$s</string>
     <string name="signed_in">Signed in</string>
@@ -83,4 +83,11 @@
     <string name="gateway_settings">Home gateway address</string>
     <string name="gateway_url_hint" translatable="false">https://host/</string>
     <string name="gateway_url_saved">Saved. It applies to the next question.</string>
+    <string name="login_settings">Login provider</string>
+    <string name="login_issuer">Provider address (issuer)</string>
+    <string name="login_client_id">Client ID</string>
+    <string name="login_resource">API the login is for (resource)</string>
+    <string name="login_redirect">Register this redirect address at the provider: %1$s</string>
+    <string name="login_invalid">Not valid: %1$s</string>
+    <string name="login_saved">Saved. A change signs you out.</string>
 </resources>
