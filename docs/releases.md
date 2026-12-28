@@ -146,7 +146,9 @@ base64 -w0 jayantic-upload.p12 | gh secret set JAYANTIC_UPLOAD_KEYSTORE_BASE64 -
 gh secret set JAYANTIC_UPLOAD_KEYSTORE_PASSWORD -R subpathdev/jayantic-android
 ```
 
-The next release carries the bundle. A lost upload key can be reset in the Play Console.
+The next release carries the bundle. A release made before the secrets were set has the APK only
+and is not rebuilt (v0.3.0 is one): merge a `fix:` or `feat:` change to get a release with the
+bundle. A lost upload key can be reset in the Play Console.
 
 ### 2. App in the Play Console
 
