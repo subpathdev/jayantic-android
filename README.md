@@ -219,7 +219,7 @@ The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Releases
 
-Merging to `main` releases a signed APK when the conventional commits call for a new version:
+Merging to `main` releases a signed APK (and an app bundle for Google Play) when the conventional commits call for a new version:
 [GitHub releases](https://github.com/subpathdev/jayantic-android/releases). Install and update it
 with Obtainium, and see [docs/releases.md](docs/releases.md) for versions, the signing key and what
 the car screen of a real car needs (an install from Google Play). A release and a debug build are
