@@ -145,7 +145,8 @@ from outside (WireGuard, or the Voice API from ADR-0030).
 ## Configuration
 
 The home gateway's address is not in the repo. Put them into `local.properties`
-in the repository root (git-ignored); the build copies them into `BuildConfig`:
+in the repository root (git-ignored); the build copies them into `BuildConfig`. Releases take them
+from GitHub secrets instead (see [docs/releases.md](docs/releases.md)):
 
 ```properties
 jayantic.gatewayUrl=https://<gateway host>/
@@ -197,7 +198,15 @@ adb shell am broadcast -a de.subpath.jayantic.DEBUG_REFRESH
 
 The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Install
+## Releases
+
+Merging to `main` releases a signed APK when the conventional commits call for a new version:
+[GitHub releases](https://github.com/subpathdev/jayantic-android/releases). Install and update it
+with Obtainium, and see [docs/releases.md](docs/releases.md) for versions, the signing key and what
+the car screen of a real car needs (an install from Google Play). A release and a debug build are
+signed with different keys: uninstall one before installing the other.
+
+## Install a debug build
 
 On a phone with USB debugging (or wireless debugging) enabled:
 

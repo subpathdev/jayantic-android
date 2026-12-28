@@ -9,6 +9,9 @@ metadata:
     github.com/project-slug: subpathdev/jayantic-android
     backstage.io/techdocs-ref: dir:.
   tags: [android]
+  links:
+    - url: https://github.com/subpathdev/jayantic-android/releases
+      title: Releases (signed APK)
 spec:
   type: mobile-app
   lifecycle: experimental

@@ -22,6 +22,8 @@ Sign in with the identity provider from the main screen. The access token is kep
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Signed releases, installing and updating on a phone: [Releases and install](releases.md).
+
 ## Logs and measurements
 
 The app has no metrics endpoint. Stage timings and state changes go to logcat, never what was said:

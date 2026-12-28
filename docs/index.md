@@ -11,5 +11,6 @@ Both use the home services directly over HTTPS; the person signs in with OpenID 
 | :--- | :--- |
 | [Architecture](architecture.md) | Layers and the two modes |
 | [Build and run](operations.md) | Configuration, login, build, test, logs |
+| [Releases and install](releases.md) | Versions, signing key, Obtainium, Play testing |
 
 Behaviour in detail, emulator and Android Auto setup and known limits are in the [README](https://github.com/subpathdev/jayantic-android/blob/main/README.md).

@@ -12,6 +12,9 @@ build/
 # Signing material never goes into the repo (the release key lives in KeePass).
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pepk
 keystore.properties
 
 # Captures and logs
