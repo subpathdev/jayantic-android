@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the call's icon is shared; the rest of the private files (the login) stays out. -->
+<paths>
+    <files-path
+        name="call_icon"
+        path="call-icon/" />
+</paths>

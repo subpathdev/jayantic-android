@@ -16,6 +16,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- In-call views (Android Auto, a watch) are InCallServices of other apps: they must be visible
+         to Core-Telecom, which grants them read access to the call's icon. -->
+    <queries>
+        <intent>
+            <action android:name="android.telecom.InCallService" />
+        </intent>
+    </queries>
+
     <application
         android:name=".JayanticApp"
         android:allowBackup="false"
@@ -55,6 +63,17 @@
             android:name=".phone.CallService"
             android:exported="false"
             android:foregroundServiceType="phoneCall|microphone" />
+
+        <!-- Serves only the call's icon (res/xml/call_icon_paths.xml), and only to those granted. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.callicon"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/call_icon_paths" />
+        </provider>
 
         <service
             android:name=".phone.VoiceSessionService"
