@@ -76,7 +76,7 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <!-- CarAudioRecord (car microphone) needs car API level 5. -->
+        <!-- Lowest car API level the app is offered on. -->
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
             android:value="5" />

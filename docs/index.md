@@ -2,7 +2,7 @@
 
 The Android app of Jayantic, a self-hosted assistant, for the phone and Android Auto. It has two modes:
 
-- **Ask:** one voice turn per button press.
+- **Ask:** one voice turn per button press, on the phone only.
 - **Call:** one open connection that talks in both directions and can be interrupted. It is a real Android call, so Android Auto shows its in-call view.
 
 Both use the home services directly over HTTPS; the person signs in with OpenID Connect.

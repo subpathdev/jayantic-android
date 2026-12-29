@@ -66,7 +66,7 @@ class TurnRunnerTest {
 
         assertTrue(first.isCancelled && first.isCompleted)
         assertTrue(results.isEmpty())
-        assertNotNull(runner.start(Trigger.CAR_SCREEN, at, mic) {})
+        assertNotNull(runner.start(Trigger.PHONE_BUTTON, at, mic) {})
         turn.finish.complete(Unit)
     }
 
@@ -79,7 +79,7 @@ class TurnRunnerTest {
         val first = runner.start(Trigger.PHONE_BUTTON, at, mic) { results += it }
         runCurrent()
         assertNotNull(first)
-        assertNull(runner.start(Trigger.CAR_SCREEN, at, mic) { results += it })
+        assertNull(runner.start(Trigger.PHONE_BUTTON, at, mic) { results += it })
         runCurrent()
         assertTrue("the running turn is not cancelled", first!!.isActive)
         assertEquals(1, turn.runs)
@@ -96,7 +96,7 @@ class TurnRunnerTest {
 
         runner.start(Trigger.PHONE_BUTTON, at, mic) {}
         runCurrent()
-        assertNotNull(runner.start(Trigger.CAR_SCREEN, at, mic) {})
+        assertNotNull(runner.start(Trigger.PHONE_BUTTON, at, mic) {})
         runCurrent()
         assertEquals(2, turn.runs)
     }

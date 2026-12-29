@@ -8,9 +8,9 @@ import java.time.Instant
  * this package knows nothing about Android, HTTP or file formats.
  */
 
-/** A source of 16-bit mono PCM samples, e.g. the phone or the car microphone. */
+/** A source of 16-bit mono PCM samples, e.g. the phone microphone. */
 interface Microphone {
-    /** Short name for logs and results, e.g. "phone" or "car". */
+    /** Short name for logs and results, e.g. "phone". */
     val name: String
 
     val sampleRate: SampleRate

@@ -33,7 +33,6 @@ import kotlin.time.toKotlinDuration
 /** Where a voice turn was started from. */
 enum class Trigger {
     PHONE_BUTTON,
-    CAR_SCREEN,
 }
 
 /** How a turn ended. */

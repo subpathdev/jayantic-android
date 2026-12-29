@@ -7,8 +7,8 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
- * Runs voice turns on a scope that outlives any screen, so a turn started from the car screen
- * or the phone service isn't cancelled when the screen goes away. One turn at a time, and none
+ * Runs voice turns on a scope that outlives any screen, so a turn started by the phone
+ * service isn't cancelled when a screen goes away. One turn at a time, and none
  * while something else holds the microphone.
  */
 interface TurnRunner {

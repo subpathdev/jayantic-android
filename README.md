@@ -1,14 +1,15 @@
 # jayantic-android
 
 Android front end for [Jayantic](#about-jayantic), a self-hosted assistant. It runs **one voice
-turn**: press the button in the phone app or on the **Android Auto** screen, speak, and hear the
-answer, in the car through Android Auto's audio. No tools and no conversation history yet; the
+turn**: press the button in the phone app, speak, and hear the answer (with Android Auto
+connected, through the car's audio). No tools and no conversation history yet; the
 phone talks to the home services directly over HTTPS. **It works on the home Wi-Fi only** (see
 [Network](#network)).
 
 A second mode, **Call**, keeps one WebSocket open to the Jayantic call service and talks in both
 directions without a button per question (see [Call mode](#call-mode)); it can also be started
-from the **Android Auto** screen (see [Call in the car](#call-in-the-car)).
+from the **Android Auto** screen (see [Call in the car](#call-in-the-car)). The car screen only
+does calls.
 
 Later versions add tools, history, WireGuard and the **phone bridge** (a foreground service that
 dials out and lets the server start apps such as Spotify). Both live in this one app, so they
@@ -19,14 +20,13 @@ share the network path, the device token, the foreground service and the Android
 | Start from | Microphone | Runs in |
 | :--- | :--- | :--- |
 | "Ask" in the phone app | phone (`AudioRecord`, 16 kHz mono) | foreground service of type `microphone`, keeps going when the screen turns off |
-| "Ask" on the Android Auto screen | car (`CarAudioRecord`, car API level 5+) | the app's turn runner (no foreground service of its own, see [Known limits](#known-limits)) |
 
 One turn:
 
 1. **Listen** until the user stops speaking (1.2 s of quiet after speech; gives up after 6 s
    without speech, stops after 20 s). Speech must be at least three times louder than the
    background noise the app measured in the first half second (and above a minimum level), so
-   engine noise in the car doesn't keep the recording open. Meanwhile the app asks the home gateway for its model list,
+   constant noise such as an engine doesn't keep the recording open. Meanwhile the app asks the home gateway for its model list,
    which wakes the home server if it sleeps, and has Ollama load the model.
 2. **Wake**: if the server hasn't answered after 1.5 s it is asleep (it powers off after 30 min
    idle; Wake-on-LAN takes about 45 s). The screens show "waking up" and, once the user has
@@ -49,7 +49,8 @@ wait) and the total. Results are kept in memory (last 20) and logged without wha
 adb logcat -s JayanticVoice
 ```
 
-The phone screen also shows the transcript and the answer; the car screen and the log don't.
+The phone screen also shows the transcript and the answer; the log doesn't, and the car screen shows
+nothing of a turn.
 
 ## Continue in Claude
 
@@ -106,8 +107,10 @@ Android 17, the local network.
 
 ### Call in the car
 
-The app is a **calling app** for Android Auto (`androidx.car.app.category.CALLING`). On the car
-screen **one tap on Call** starts a call; nothing needs to be touched on the phone, provided you
+The app is a **calling app** for Android Auto (`androidx.car.app.category.CALLING`), and its car
+screen has nothing but calls: a calling app should not offer features outside its category (car
+quality rule PC-1), so **Ask** and its results are on the phone only. On the car screen **one tap on
+Call** starts a call; nothing needs to be touched on the phone, provided you
 signed in and allowed the microphone there before. Android Auto then shows **its own in-call view**
 for the call, with hang up, mute and hold, in place of the app's screens. The app's call screen (state,
 last words, **Start call** / **Hang up**, **Interrupt**) is what you see when you go back to the app.
@@ -115,11 +118,11 @@ last words, **Start call** / **Hang up**, **Interrupt**) is what you see when yo
 | Topic | Behaviour |
 | :--- | :--- |
 | Where it runs | The same call as on the phone: `CallService`, the telecom call, the app's `CallRunner` and the WebSocket transport. |
-| Microphone and speakers | The phone's call audio path (`VOICE_COMMUNICATION`), which Telecom routes to the car like a phone call. In a car that is normally Bluetooth hands-free, not the Android Auto connection. The car microphone API (`CarAudioRecord`) is only used by **Ask**. |
+| Microphone and speakers | The phone's call audio path (`VOICE_COMMUNICATION`), which Telecom routes to the car like a phone call. In a car that is normally Bluetooth hands-free, not the Android Auto connection. The app doesn't use the car microphone API (`CarAudioRecord`). |
 | Barge-in | By voice, as on the phone: over a headset or Bluetooth route always; else only with echo cancellation on. The car screen's **Interrupt** stops the answer without speaking; Android Auto's in-call view has no such button. |
 | Hang up | In the car's in-call view, in the app's car screen or in the phone's notification. |
 | Car session ends | A call started from the car hangs up when the car session ends (the phone left the car). A call started on the phone goes on. |
-| "Ask" and spoken confirmations | **Ask** is disabled while a call runs. A spoken "yes" to a tool that changes something is matched by the call service from the call's own audio, so it works as on the phone. |
+| Spoken confirmations | A spoken "yes" to a tool that changes something is matched by the call service from the call's own audio, so it works as on the phone. |
 | Network | The call service address is the same as on the phone (set in **Settings**). Over mobile data in the car the phone needs the VPN to the home network. |
 
 If the car cannot start the foreground service (Android refuses it from the background), a toast
@@ -134,7 +137,7 @@ in a desktop head unit, and everything a real car decides.
 
 ## Ask and Call side by side
 
-Both buttons sit next to each other on the phone and on the car screen. They share one
+Both buttons sit next to each other on the phone (the car screen has only **Call**). They share one
 microphone, so only one of them records at a time:
 
 - while a call runs, **Ask** is disabled and no voice turn starts (**Call** stays enabled to get
@@ -243,7 +246,7 @@ The app asks for the microphone and notification permissions on the first tap.
    ("Wie hoch ist die Zugspitze?"). Expect: status "Ich höre…", then transcribing, thinking,
    speaking; the answer plays and the card shows `ANSWERED` with the stage times. If the home
    server was off, the phone says it is waking up first (about 45 s).
-3. Three checks that only a real phone can show:
+3. Three checks that only a real phone (and car) can show:
    1. **Screen off:** tap **Ask**, switch the screen off at once, speak, wait. The foreground
       notification stays, the answer plays, the result is `ANSWERED` (see `adb logcat -s
       JayanticVoice`).
@@ -251,9 +254,8 @@ The app asks for the microphone and notification permissions on the first tap.
       expectation; the log line says `locked`. Try a second tap on **Ask** while a turn runs
       (unlock, tap again): the turn must keep going, not stop.
    3. **Car:** with Android Auto connected (cable or wireless), open **Jayantic** on the car
-      screen, tap **Ask**, speak into the car microphone. The answer should come out of the car
-      speakers and music should duck. Leave the app on the car screen mid-answer and come back:
-      the turn should still finish. A call or navigation prompt during the answer pauses it.
+      screen and tap **Call**. Android Auto's in-call view should appear; speak and listen over the
+      car, then hang up (see [Call in the car](#call-in-the-car)).
 4. Away from the home Wi-Fi a turn must fail cleanly as `BACKEND_UNAVAILABLE` (network).
 
 ## Try it on an emulator
@@ -344,9 +346,7 @@ They talk over adb port 5277.
 
 4. The DHU window shows the car screen. Accept any prompts on the emulator (permissions,
    "connect to car"). Open the app launcher in the DHU and pick **Jayantic**.
-5. Tap **Ask**. The first time, the microphone permission is asked on the phone
-   (emulator). The DHU uses the computer's microphone as the car microphone.
-6. Read the result on the car screen or with `adb logcat -s JayanticVoice`.
+5. Tap **Call**. The first time, the microphone permission is asked on the phone (emulator).
 
 **Testing a call in the DHU**
 
@@ -411,7 +411,7 @@ app/src/main/java/de/subpath/jayantic/
              binary frame layout) and the call config
   handoff/   domain: hands a transcript to a chat in another app (ChatHandoff; the Claude app
              through the ShareStarter port)
-  device/    adapters on the phone: phone and car microphone (Ask), AudioTrack playback with focus
+  device/    adapters on the phone: the phone microphone (Ask), AudioTrack playback with focus
              handling, the phone's own text-to-speech for notices, keyguard lock state; for calls
              the echo-cancelled microphone, the speaker with played-time ledger, the telecom
              calls (Core-Telecom: route, mute, hold, hang-up) and the saved call address; the
@@ -419,7 +419,7 @@ app/src/main/java/de/subpath/jayantic/
   phone/     phone transport: MainActivity (Compose), the light/dark theme, the microphone foreground
              service of a voice turn, SignInActivity (runs the browser login), SettingsActivity (login
              and addresses), and for calls the call screen and the call foreground service
-  car/       Android Auto transport: CarAppService, session, the voice screen and the call
+  car/       Android Auto transport: CarAppService, session, the first screen (Call) and the call
              screen; CarCall starts and ends calls from the car (permissions, the phone's foreground
              service), CarCallView is the plain data the call screen shows
   JayanticApp.kt  wires the parts once per process (gateway config from BuildConfig)
@@ -441,9 +441,6 @@ car transports only use the domain's interfaces.
 ## Known limits
 
 - **Home Wi-Fi only**, see [Network](#network).
-- **Car turns have no foreground service** of their own. They run on the app's scope while
-  Android Auto keeps the car-app service bound; if Android kills a turn in the car, the fix is
-  to start the microphone service from the phone app while it is visible.
 - Speech spoken in the first half second after the tap is taken for background noise by the
   endpointer, so don't talk before the status says "Ich höre…".
 - One turn, no history, no tools. Calls keep a short history on the service but have no tools.

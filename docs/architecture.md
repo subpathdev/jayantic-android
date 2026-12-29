@@ -2,7 +2,8 @@
 
 ```mermaid
 flowchart LR
-    ui["phone/ and car/<br/>screens, services"] --> voice["voice/<br/>VoiceTurn"]
+    ui["phone/<br/>screens, services"] --> voice["voice/<br/>VoiceTurn"]
+    car["car/<br/>screens"] --> call
     ui --> call["call/<br/>CallMachine, CallSession"]
     ui --> auth["auth/<br/>Auth"]
     voice -->|ports| remote["remote/<br/>gateway adapters"]
@@ -22,7 +23,7 @@ flowchart LR
     startcall["Call"] <-->|"one WebSocket"| service["call service"]
 ```
 
-They share one microphone, so only one records at a time.
+They share one microphone, so only one records at a time. The car screen offers only **Call**.
 
 ## A call is a telecom call
 

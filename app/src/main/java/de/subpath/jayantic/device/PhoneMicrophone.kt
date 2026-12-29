@@ -9,7 +9,7 @@ import de.subpath.jayantic.voice.MicrophoneStream
 import de.subpath.jayantic.voice.MicrophoneUnavailableException
 import de.subpath.jayantic.voice.SampleRate
 
-/** Sample rate shared by the phone and the car microphone (the car app library fixes it at 16 kHz). */
+/** Sample rate of the microphone. */
 const val SAMPLE_RATE = 16_000
 
 /** Creates the phone's own microphone. The caller must hold RECORD_AUDIO. */

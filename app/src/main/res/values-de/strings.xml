@@ -14,6 +14,7 @@
     <string name="answer">Jayantic: %1$s</string>
     <string name="cue_waking_up">Einen Moment, der Server wacht auf.</string>
     <string name="call">Anruf</string>
+    <string name="car_home_hint">Tippe auf Anruf, um mit Jayantic zu sprechen.</string>
     <string name="call_title">Anruf</string>
     <string name="call_start">Anruf starten</string>
     <string name="call_hang_up">Auflegen</string>
