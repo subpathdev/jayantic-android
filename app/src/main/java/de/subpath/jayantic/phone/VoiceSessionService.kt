@@ -45,7 +45,7 @@ class VoiceSessionService : Service() {
             // Not stopSelf(startId): a later, ignored start would make that id stale.
             started.invokeOnCompletion { stopSelf() }
         } else if (turn?.isActive != true) {
-            // A turn from the car screen is running and this service has none of its own.
+            // The microphone is taken (a call runs) and this service has no turn of its own.
             stopSelf()
         }
         // Otherwise our own turn is still running: ignore this start, don't cancel it.

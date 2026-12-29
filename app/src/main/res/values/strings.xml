@@ -16,6 +16,7 @@
     <!-- Said by the phone's own voice while the home server wakes up. -->
     <string name="cue_waking_up">One moment, the home server is waking up.</string>
     <string name="call">Call</string>
+    <string name="car_home_hint">Tap Call to talk to Jayantic.</string>
     <string name="call_title">Call</string>
     <string name="call_start">Start call</string>
     <string name="call_hang_up">Hang up</string>

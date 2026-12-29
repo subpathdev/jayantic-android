@@ -4,7 +4,7 @@ import android.content.Context
 import de.subpath.jayantic.voice.Phase
 import de.subpath.jayantic.voice.TurnStatus
 
-/** The status line for the phone and car screens; null between turns. */
+/** The status line of a voice turn on the phone; null between turns. */
 fun TurnStatus.label(context: Context): String? {
     val id = when (phase) {
         Phase.IDLE -> return null

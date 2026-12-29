@@ -56,10 +56,10 @@ class VoiceTurnTest {
     @Test
     fun `keeps the probe's recording measurements`() = runTest {
         val h = Harness(this)
-        val result = h.turn.run(Trigger.CAR_SCREEN, tapped, h.mic)
+        val result = h.turn.run(Trigger.PHONE_BUTTON, tapped, h.mic)
 
         assertEquals("fake", result.microphone)
-        assertEquals(Trigger.CAR_SCREEN, result.trigger)
+        assertEquals(Trigger.PHONE_BUTTON, result.trigger)
         assertTrue(result.lockedAtStart)
         assertEquals(Duration.ZERO, result.startLatency)
         assertEquals(Duration.ZERO, result.firstSampleLatency)
@@ -204,13 +204,13 @@ class VoiceTurnTest {
         val h = Harness(this, serverDelay = 5_000)
         val first = async { h.turn.run(Trigger.PHONE_BUTTON, tapped, h.mic) }
         runCurrent()
-        val second = h.turn.run(Trigger.CAR_SCREEN, tapped, h.mic)
+        val second = h.turn.run(Trigger.PHONE_BUTTON, tapped, h.mic)
 
         assertEquals(Outcome.BUSY, second.outcome)
         assertEquals(Outcome.ANSWERED, first.await().outcome)
         assertEquals(listOf(Outcome.ANSWERED, Outcome.BUSY), h.log.recent().map { it.outcome })
         // After the first ended, the next one runs.
-        assertEquals(Outcome.ANSWERED, h.turn.run(Trigger.CAR_SCREEN, tapped, h.mic).outcome)
+        assertEquals(Outcome.ANSWERED, h.turn.run(Trigger.PHONE_BUTTON, tapped, h.mic).outcome)
     }
 
     @Test
