@@ -5,6 +5,8 @@ flowchart LR
     ui["phone/ and car/<br/>screens, services"] --> voice["voice/<br/>VoiceTurn"]
     ui --> call["call/<br/>CallMachine, CallSession"]
     ui --> auth["auth/<br/>Auth"]
+    ui --> report["report/<br/>Reports"]
+    report -->|ports| device
     voice -->|ports| remote["remote/<br/>gateway adapters"]
     voice -->|ports| device["device/<br/>microphone, playback"]
     call -->|ports| remote
@@ -12,7 +14,7 @@ flowchart LR
     auth -->|ports| remote
 ```
 
-`voice/`, `call/` and `auth/` are the domain: they know nothing about Android or HTTP and are tested against fakes in virtual time.
+`voice/`, `call/`, `auth/` and `report/` are the domain: they know nothing about Android or HTTP and are tested against fakes in virtual time.
 
 ## The two modes
 

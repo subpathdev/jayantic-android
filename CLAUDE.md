@@ -2,9 +2,10 @@
 
 Instructions for coding agents in **jayantic-android**: the Android and Android Auto app of the Jayantic assistant (Kotlin, Jetpack Compose).
 
-- Layout and layering: README, **Code layout**. `voice/`, `call/` and `auth/` are the domain and import nothing from Android or HTTP; adapters implement their ports.
+- Layout and layering: README, **Code layout**. `voice/`, `call/`, `auth/` and `report/` are the domain and import nothing from Android or HTTP; adapters implement their ports.
 - Types that carry a rule or a secret validate on creation; tokens print redacted.
 - Never log what was said, a transcript, an answer or a token. Never commit `local.properties` or a key.
+- What was said and answered is not stored. The one exception: an answer the user reports with **Report answer** is kept in the app's private storage on the phone, excluded from backup, until they delete it. It is not logged or sent anywhere.
 - UI strings are in `values/` and `values-de/`: keep both.
 - Other sessions often change the same files: rebase on `main` before a pull request.
 - This repository is public: no internal hostnames, IP addresses, keys or other details of one deployment in code or docs.

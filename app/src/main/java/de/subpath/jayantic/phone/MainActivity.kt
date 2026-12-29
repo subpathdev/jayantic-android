@@ -101,6 +101,7 @@ private fun VoiceScreen(
     onCall: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    val report = rememberReportDialog()
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
@@ -135,7 +136,7 @@ private fun VoiceScreen(
                 Text(stringResource(R.string.no_results))
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(results) { TurnCard(it) }
+                items(results) { TurnCard(it, onReport = report) }
             }
         }
     }
@@ -150,10 +151,13 @@ private fun sessionHint(session: SessionState): Int? = when (session) {
 
 /** What was said and answered (on the phone only), and the measurements. */
 @Composable
-private fun TurnCard(result: TurnResult) {
+private fun TurnCard(result: TurnResult, onReport: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         result.transcript?.let { Text(stringResource(R.string.you_said, it.text), style = MaterialTheme.typography.bodyMedium) }
-        result.answerText?.let { Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyMedium) }
+        result.answerText?.let {
+            Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyMedium)
+            ReportAnswerButton { onReport(it) }
+        }
         Text(result.summary(), style = MaterialTheme.typography.bodySmall)
         result.transcript?.let { ContinueInClaudeButton(it) }
     }
