@@ -87,4 +87,16 @@
     <string name="login_redirect">Diese Redirect-Adresse beim Anbieter eintragen: %1$s</string>
     <string name="login_invalid">Ungültig: %1$s</string>
     <string name="login_saved">Gespeichert. Eine Änderung meldet dich ab.</string>
+    <string name="report_answer">Antwort melden</string>
+    <string name="report_explanation">Die Meldung wird nur auf diesem Telefon gespeichert und nirgendwohin gesendet. Warum?</string>
+    <string name="report_offensive">Anstößig</string>
+    <string name="report_wrong_or_harmful">Falsch oder schädlich</string>
+    <string name="report_other">Sonstiges</string>
+    <string name="report_cancel">Abbrechen</string>
+    <string name="report_saved">Meldung auf diesem Telefon gespeichert. Du findest sie in den Einstellungen.</string>
+    <string name="report_failed">Die Meldung konnte nicht gespeichert werden.</string>
+    <string name="reports_title">Gemeldete Antworten</string>
+    <string name="reports_none">Keine Antworten gemeldet.</string>
+    <string name="reports_failed">Die Meldungen konnten nicht gelesen oder geändert werden.</string>
+    <string name="report_delete">Löschen</string>
 </resources>

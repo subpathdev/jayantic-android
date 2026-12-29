@@ -64,6 +64,19 @@ step after it, so a turn still runs through the home model first.
   Pixel 7 on 2026-12-27.
 - If no activity of the Claude app takes the text, a toast says the app is missing.
 
+## Report answer
+
+Under every answer on the phone (the result card of **Ask** and the last answer on the call screen)
+is a **Report answer** button. It asks for a reason (offensive, wrong or harmful, or other) and
+saves the time, the reason and the text of that answer **on the phone only**: nothing is sent
+anywhere and nothing is logged. In a call the saved text is what the screen showed when you tapped
+the button; an answer still being spoken may be incomplete.
+
+**Settings** lists the reports under **Reported answers**, newest first, where each can be deleted.
+They are one file in the app's private storage, excluded from backup and device transfer, and they
+go when the app is uninstalled or its data cleared. This is the only case in which the app keeps the
+text of an answer. The car screen has no such button.
+
 ## Light and dark
 
 The phone screens follow the system's theme; there is no choice in the app. That covers the screens,
@@ -401,6 +414,8 @@ app/src/main/java/de/subpath/jayantic/
              the ports), CallRunner (one call at a time on the app scope), values (SessionId,
              TurnId, CallToken, CallState, EndReason, Route), the messages and the ports
              (SystemCalls, CallTransport, CallTokens, CallMicrophone, CallSpeaker, CallEnvironment, CallClock, CallLog)
+  report/    domain of the reported answers: Reports (save, list, delete), Report and its values
+             (ReportId, ReportReason, ReportedAnswer), the ports (ReportStore, ReportClock)
   voice/     domain: the VoiceTurn use case, its rules (Endpointer, SentenceSplitter), values
              (Transcript, Sentence, AudioClip, SampleRate, Language), results and the ports
              (Microphone, Backend, SpeechToText, ChatModel, TextToSpeech, AudioPlayer,
@@ -417,10 +432,11 @@ app/src/main/java/de/subpath/jayantic/
              handling, the phone's own text-to-speech for notices, keyguard lock state; for calls
              the echo-cancelled microphone, the speaker with played-time ledger, the telecom
              calls (Core-Telecom: route, mute, hold, hang-up) and the saved call address; the
-             Keystore-sealed login store; the share intent of the handoff
+             Keystore-sealed login store; the file of the reported answers; the share intent of the handoff
   phone/     phone transport: MainActivity (Compose), the light/dark theme, the microphone foreground
              service of a voice turn, SignInActivity (runs the browser login), SettingsActivity (login
-             and addresses), and for calls the call screen and the call foreground service
+             and addresses, the reported answers), the report button and dialog, and for calls the call
+             screen and the call foreground service
   car/       Android Auto transport: CarAppService, session, the voice screen and the call
              screen; CarCall starts and ends calls from the car (permissions, the phone's foreground
              service), CarCallView is the plain data the call screen shows
@@ -430,8 +446,10 @@ app/src/test/
   remote/    the gateway adapters against a local HTTPS MockWebServer; WAV and config tests; the call
              transport against a MockWebServer WebSocket, the wire format and the call config
   device/    the plain rules behind playback focus, stall detection and notice language; the
-             playback ledger and the route policy of calls; the sealed login file with a software key
+             playback ledger and the route policy of calls; the sealed login file with a software key;
+             the report file in a temp dir
   auth/      the login against fakes (expiry margin, single flight, invalid_grant, sign-out) and values
+  report/    the rules of reports against a fake store (table tests)
   call/      the machine (table tests: barge-in, reconnect, renewal, endings), the detector and the
              session against fakes in virtual time, the runner, the interrupt button
   car/       what the call screen shows (CarCallView)

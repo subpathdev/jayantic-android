@@ -45,7 +45,7 @@ import de.subpath.jayantic.remote.GatewayConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Everything that can be set up: the login and the addresses of the services. */
+/** Everything that can be set up (the login, the addresses of the services) and the reported answers. */
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +83,8 @@ class SettingsActivity : ComponentActivity() {
                             store = parts.callUrls,
                             check = { CallConfig.parse(it, allowCleartext = BuildConfig.DEBUG) },
                         )
+                        HorizontalDivider()
+                        ReportList(parts.reports)
                     }
                 }
             }

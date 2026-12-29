@@ -7,6 +7,8 @@ The Android app of Jayantic, a self-hosted assistant, for the phone and Android 
 
 Both use the home services directly over HTTPS; the person signs in with OpenID Connect.
 
+An answer can be flagged with **Report answer** on the phone; the report stays on the phone and can be deleted under **Settings**.
+
 The phone screens follow the system's light or dark theme; the car screens are drawn by Android Auto.
 
 | Page | What it answers |

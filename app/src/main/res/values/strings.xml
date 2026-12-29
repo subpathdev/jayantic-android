@@ -90,4 +90,16 @@
     <string name="login_redirect">Register this redirect address at the provider: %1$s</string>
     <string name="login_invalid">Not valid: %1$s</string>
     <string name="login_saved">Saved. A change signs you out.</string>
+    <string name="report_answer">Report answer</string>
+    <string name="report_explanation">The report is saved on this phone only and is not sent anywhere. Why?</string>
+    <string name="report_offensive">Offensive</string>
+    <string name="report_wrong_or_harmful">Wrong or harmful</string>
+    <string name="report_other">Other</string>
+    <string name="report_cancel">Cancel</string>
+    <string name="report_saved">Report saved on this phone. You find it under Settings.</string>
+    <string name="report_failed">The report could not be saved.</string>
+    <string name="reports_title">Reported answers</string>
+    <string name="reports_none">No answers reported.</string>
+    <string name="reports_failed">The reports could not be read or changed.</string>
+    <string name="report_delete">Delete</string>
 </resources>

@@ -12,6 +12,10 @@ Server addresses are not in the repository. Enter them in the app under **Settin
 
 Sign in with the identity provider under **Settings**. The access token is kept in memory only; the refresh token is sealed with an Android Keystore key.
 
+## Reported answers
+
+**Report answer** under an answer on the phone saves the time, the reason and the answer's text in the app's private storage, excluded from backup and device transfer. **Settings** lists the reports and deletes them. Nothing is sent or logged. It is the only case in which the app keeps the text of an answer.
+
 ## Build, test, install
 
 ```bash

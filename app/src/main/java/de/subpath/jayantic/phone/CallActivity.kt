@@ -114,6 +114,7 @@ private fun CallScreen(
     onBack: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val report = rememberReportDialog()
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
@@ -156,7 +157,10 @@ private fun CallScreen(
             status.audioInfo(context)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             status.firstAudio?.let { Text(stringResource(R.string.call_first_audio, it.toMillis()), style = MaterialTheme.typography.bodySmall) }
             status.transcript?.let { Text(stringResource(R.string.you_said, it), style = MaterialTheme.typography.bodyLarge) }
-            status.reply?.let { Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyLarge) }
+            status.reply?.let {
+                Text(stringResource(R.string.answer, it), style = MaterialTheme.typography.bodyLarge)
+                ReportAnswerButton { report(it) }
+            }
         }
     }
 }
