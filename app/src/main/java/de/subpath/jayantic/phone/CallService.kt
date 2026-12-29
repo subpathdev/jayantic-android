@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.os.IBinder
 import android.util.Log
 import de.subpath.jayantic.CALL_LOG_TAG
@@ -125,7 +126,11 @@ class CallService : Service() {
             .setSmallIcon(R.drawable.ic_call)
             .setStyle(
                 Notification.CallStyle.forOngoingCall(
-                    Person.Builder().setName(getString(R.string.app_name)).setImportant(true).build(),
+                    Person.Builder()
+                        .setName(getString(R.string.app_name))
+                        .setIcon(Icon.createWithResource(this, R.drawable.ic_call_icon))
+                        .setImportant(true)
+                        .build(),
                     hangUp,
                 ),
             )

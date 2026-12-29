@@ -33,3 +33,5 @@ flowchart LR
     telecom <--> android["Android telecom<br/>in-call view, routing, hang-up, mute"]
     service --> runner["call/ CallRunner"]
 ```
+
+In-call views outside the app show the call's name and icon. The icon is added with Core-Telecom's experimental call icon extension: `device/CallIcon.kt` writes the app's mic as a PNG and shares that one directory through a `FileProvider`; Core-Telecom grants each in-call view read access.

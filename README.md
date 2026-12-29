@@ -109,7 +109,9 @@ Android 17, the local network.
 The app is a **calling app** for Android Auto (`androidx.car.app.category.CALLING`). On the car
 screen **one tap on Call** starts a call; nothing needs to be touched on the phone, provided you
 signed in and allowed the microphone there before. Android Auto then shows **its own in-call view**
-for the call, with hang up, mute and hold, in place of the app's screens. The app's call screen (state,
+for the call, with hang up, mute and hold, in place of the app's screens. It shows the call's name
+and icon (the app's microphone on a filled circle, also in the phone's call notification); the icon
+uses Core-Telecom's experimental call icon extension. The app's call screen (state,
 last words, **Start call** / **Hang up**, **Interrupt**) is what you see when you go back to the app.
 
 | Topic | Behaviour |
@@ -129,8 +131,8 @@ says to start the call on the phone.
 testing tracks only. A sideloaded debug build needs *Unknown sources* in Android Auto, which works
 in the desktop head unit; a real car needs a build installed from Play.
 
-**Not checked yet** (see [Known limits](#known-limits)): the car screen start and the in-call view
-in a desktop head unit, and everything a real car decides.
+**Not checked yet** (see [Known limits](#known-limits)): the car screen start, the in-call view
+and the call icon in it in a desktop head unit, and everything a real car decides.
 
 ## Ask and Call side by side
 

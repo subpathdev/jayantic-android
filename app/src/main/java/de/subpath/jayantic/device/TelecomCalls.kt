@@ -13,6 +13,7 @@ import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallEndpointCompat
 import androidx.core.telecom.CallException
 import androidx.core.telecom.CallsManager
+import androidx.core.telecom.util.ExperimentalAppActions
 import de.subpath.jayantic.call.CallAudioException
 import de.subpath.jayantic.call.CallEnvironment
 import de.subpath.jayantic.call.CallLog
@@ -20,6 +21,7 @@ import de.subpath.jayantic.call.EnvironmentEvent
 import de.subpath.jayantic.call.EnvironmentSession
 import de.subpath.jayantic.call.Route
 import de.subpath.jayantic.call.SystemCalls
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Calls as self-managed calls of Android's telecom (Jetpack Core-Telecom). Telecom takes the audio
@@ -42,6 +45,8 @@ private class TelecomCalls(private val context: Context, private val name: Strin
         CallsManager(context).also { it.registerAppWithTelecom(CallsManager.CAPABILITY_BASELINE) }
     }
 
+    // Call icons are experimental in core-telecom; without one the in-call views show only the name.
+    @OptIn(ExperimentalAppActions::class)
     override suspend fun place(onHangUp: () -> Unit, inCall: suspend (CallEnvironment) -> Unit) {
         val events = Channel<EnvironmentEvent>(Channel.UNLIMITED)
         var entered = false
@@ -54,8 +59,10 @@ private class TelecomCalls(private val context: Context, private val name: Strin
             // The car's hold button and an answered phone call pause this call instead of ending it.
             callCapabilities = CallAttributesCompat.SUPPORTS_SET_INACTIVE,
         )
+        val icon = withContext(Dispatchers.IO) { callIconUri(context) }
+        if (icon == null) log.line("telecom: no call icon")
         try {
-            manager.addCall(
+            manager.addCallWithExtensions(
                 attributes,
                 onAnswer = {},
                 onDisconnect = {
@@ -65,18 +72,22 @@ private class TelecomCalls(private val context: Context, private val name: Strin
                 onSetActive = { events.trySend(EnvironmentEvent.Resumed) },
                 onSetInactive = { events.trySend(EnvironmentEvent.Held) },
             ) {
-                launch {
-                    val environment = TelecomEnvironment(context, events)
-                    val watching = launch { watch(environment, events) }
-                    val active = setActive()
-                    log.line("telecom: call added, active=${active is CallControlResult.Success}")
-                    entered = true
-                    try {
-                        inCall(environment)
-                    } finally {
-                        watching.cancel()
+                // For in-call views outside the app (the car, a watch), next to the name.
+                if (icon != null) addCallIconExtension(icon)
+                onCall {
+                    launch {
+                        val environment = TelecomEnvironment(context, events)
+                        val watching = launch { watch(environment, events) }
+                        val active = setActive()
+                        log.line("telecom: call added, active=${active is CallControlResult.Success}")
+                        entered = true
+                        try {
+                            inCall(environment)
+                        } finally {
+                            watching.cancel()
+                        }
+                        disconnect(DisconnectCause(DisconnectCause.LOCAL))
                     }
-                    disconnect(DisconnectCause(DisconnectCause.LOCAL))
                 }
             }
         } catch (e: CallException) {
