@@ -6,6 +6,8 @@ flowchart LR
     car["car/<br/>screens"] --> call
     ui --> call["call/<br/>CallMachine, CallSession"]
     ui --> auth["auth/<br/>Auth"]
+    ui --> report["report/<br/>Reports"]
+    report -->|ports| device
     voice -->|ports| remote["remote/<br/>gateway adapters"]
     voice -->|ports| device["device/<br/>microphone, playback"]
     call -->|ports| remote
@@ -13,7 +15,7 @@ flowchart LR
     auth -->|ports| remote
 ```
 
-`voice/`, `call/` and `auth/` are the domain: they know nothing about Android or HTTP and are tested against fakes in virtual time.
+`voice/`, `call/`, `auth/` and `report/` are the domain: they know nothing about Android or HTTP and are tested against fakes in virtual time.
 
 ## The two modes
 
@@ -34,3 +36,5 @@ flowchart LR
     telecom <--> android["Android telecom<br/>in-call view, routing, hang-up, mute"]
     service --> runner["call/ CallRunner"]
 ```
+
+In-call views outside the app show the call's name and icon. The icon is added with Core-Telecom's experimental call icon extension: `device/CallIcon.kt` writes the app's mic as a PNG and shares that one directory through a `FileProvider`; Core-Telecom grants each in-call view read access.

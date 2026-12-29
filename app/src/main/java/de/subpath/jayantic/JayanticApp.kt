@@ -24,6 +24,10 @@ import de.subpath.jayantic.call.newCall
 import de.subpath.jayantic.call.newCallRunner
 import de.subpath.jayantic.call.newFailedCall
 import de.subpath.jayantic.device.UrlStore
+import de.subpath.jayantic.device.newFileReportStore
+import de.subpath.jayantic.report.ReportClock
+import de.subpath.jayantic.report.Reports
+import de.subpath.jayantic.report.newReports
 import de.subpath.jayantic.device.newAudioTrackPlayer
 import de.subpath.jayantic.device.newKeystoreLoginStore
 import de.subpath.jayantic.phone.SignInActivity
@@ -132,6 +136,7 @@ class JayanticApp : Application() {
             gatewayUrls = gatewayUrls,
             auth = auth,
             providers = providers,
+            reports = newReports(newFileReportStore(this), ReportClock { Instant.now() }),
             signInHandoff = oidc,
             scope = scope,
             ready = auth.state.map(Readiness::of)
@@ -205,6 +210,7 @@ class Parts(
     val gatewayUrls: UrlStore,
     val auth: SwitchableAuth,
     val providers: ProviderStore,
+    val reports: Reports,
     val signInHandoff: BrowserHandoff,
     /** The application's scope, for work that must outlive a screen (sign-in). */
     val scope: CoroutineScope,
